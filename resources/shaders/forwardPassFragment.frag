@@ -10,7 +10,7 @@ layout(set = 1, binding = 0) uniform TriangleUBO {
     vec4 color;
 } colors;
 
-layout(set = 0, binding = 0) uniform LightUBO {
+layout(set = 1, binding = 1) uniform LightUBO {
     vec4 position;
     vec4 color;
 } lightData;

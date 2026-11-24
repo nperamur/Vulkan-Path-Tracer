@@ -18,7 +18,7 @@
 #include "Camera.h"
 #include "rendering/Renderer.h"
 #include "shader-pipeline/ShaderPair.h"
-#include "shader-pipeline/ShaderPipelineRegistry.h"
+#include "shader-pipeline/ShaderRegistry.h"
 
 struct InFlightImageAvailabilitySemaphoreInfo {
     uint64_t startCount;
@@ -65,7 +65,7 @@ class Application {
     std::array<std::optional<vk::raii::ImageView>, 3> depthImageViews;
 
     std::optional<Renderer> renderer;
-    ShaderPipelineRegistry shaderPipelineRegistry;
+    ShaderRegistry shaderRegistry;
     VmaAllocator allocator;
     GLFWwindow* window;
     Camera camera;

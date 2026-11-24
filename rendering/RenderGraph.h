@@ -9,6 +9,7 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "../syncronization/BarrierManager.h"
+#include "../shader-pipeline/ShaderDescriptorSets.h"
 
 #include "../Loader.h"
 #include "../shader-pipeline/ShaderPipeline.h"
@@ -19,6 +20,11 @@ class SceneManager;
 enum class ImageType {
     storageImage,
     attachment
+};
+
+enum class BufferType {
+    ubo,
+    storageBuffer
 };
 
 enum class AttachmentFormatType {
@@ -39,11 +45,11 @@ enum class RenderStage {
 
 template<ImageHandleProvider T>
 struct RenderPassImage {
-        uint32_t prevStage = 0;
+    uint32_t prevState = 0;
 
-        AttachmentFormatType attachmentFormatType;
-        ImageType imageType;
-        T& imageResource;
+    AttachmentFormatType attachmentFormatType;
+    ImageType imageType;
+    T& imageResource;
 
     RenderPassImage(AttachmentFormatType attachmentFormatType,
                 ImageType type,
@@ -53,6 +59,20 @@ struct RenderPassImage {
       imageResource(img){}
 };
 
+struct RenderPassBuffer {
+    uint32_t prevState = 0;
+    BufferType bufferType;
+    vk::Buffer buffer;
+    uint32_t bufferSize;
+
+    RenderPassBuffer(BufferType bufferType, vk::Buffer buffer, uint32_t bufferSize) :
+                        bufferType(bufferType),
+                        buffer(buffer),
+                        bufferSize(bufferSize) {
+
+    }
+};
+
 
 
 using AbstractRenderPassImage =
@@ -60,8 +80,10 @@ using AbstractRenderPassImage =
 
 struct RenderPass {
     RenderStage renderStage;
-    std::vector<std::reference_wrapper<AbstractRenderPassImage>> reads;
-    std::vector<std::reference_wrapper<AbstractRenderPassImage>> writes;
+    std::vector<std::reference_wrapper<AbstractRenderPassImage>> imageReads;
+    std::vector<std::reference_wrapper<AbstractRenderPassImage>> imageWrites;
+    std::vector<std::reference_wrapper<RenderPassBuffer>> bufferReads;
+    std::vector<std::reference_wrapper<RenderPassBuffer>> bufferWrites;
     std::function<void()> bindPipeline;
     bool toPresent = false;
     uint32_t width;
@@ -73,6 +95,7 @@ class RenderGraph {
     std::vector<RenderPass> renderPasses;
     std::function<void(Model&)> renderModel;
     std::function<void()> traceRays;
+    std::function<void()> dispatchCompute;
     std::function<void()> updateTransformUniform;
 
     public:
@@ -93,19 +116,31 @@ class RenderGraph {
             return RenderPassImage(AttachmentFormatType::color, ImageType::storageImage, image);
         }
 
-        void initCallbacks(std::function<void(Model &)> renderModel, std::function<void()> traceRays,
+        RenderPassBuffer storageBuffer(vk::Buffer buffer, int bufferSize) {
+            return RenderPassBuffer(BufferType::storageBuffer, buffer, bufferSize);
+        }
+
+        RenderPassBuffer uniformBuffer(vk::Buffer buffer, int bufferSize) {
+            return RenderPassBuffer(BufferType::ubo, buffer, bufferSize);
+        }
+
+        void initCallbacks(std::function<void(Model &)> renderModel, std::function<void()> traceRays, std::function<void()> dispatchCompute,
                        std::function<void()> updateTransformUniform);
 
         void addPass(RenderPass& renderPass);
-        void execute(vk::raii::CommandBuffer& commandBuffer, BarrierManager &barrierManager, SceneManager &sceneManager, Model &screenQuad, vk::ImageView const* swapChainDepthView, vk::raii::ImageView &swapChainImageView,
+        void execute(vk::raii::CommandBuffer& commandBuffer, BarrierManager &barrierManager, SceneManager &sceneManager, Model &screenQuad, vk::ImageView const* swapChainDepthView,
                                     vk::Extent2D swapChainExtent);
 
     private:
     void executeRenderPass(RenderPass& renderPass, vk::raii::CommandBuffer &commandBuffer, BarrierManager& barrierManager,
-        SceneManager &sceneManager, Model &screenQuad, vk::ImageView const *swapChainDepthView, vk::raii::ImageView &swapChainImageView, vk::Extent2D swapChainExtent);
+        SceneManager &sceneManager, Model &screenQuad, vk::ImageView const *swapChainDepthView, vk::Extent2D swapChainExtent);
 
 
-    static void resolveBarriers(RenderPass& renderPass, BarrierManager& barrierManager, vk::raii::CommandBuffer& commandBuffer);
+    void initResourceStates(std::variant<RenderPassImage<Image>, RenderPassImage<ImageReference>, RenderPassBuffer> renderPassResource, uint32_t *
+                            prevState);
+
+
+    void resolveBarriers(RenderPass& renderPass, BarrierManager& barrierManager, vk::raii::CommandBuffer& commandBuffer);
     static uint32_t getResourceStage(RenderStage renderStage);
 };
 

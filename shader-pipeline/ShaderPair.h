@@ -25,14 +25,15 @@ class ShaderPair : public ShaderPipeline {
     std::vector<vk::Format> imageFormats;
 
     public:
-    ShaderPair(std::string str, vk::raii::Device& device, std::vector<vk::Format> imageFormats, VmaAllocator& allocator, DescriptorsInfo desc, int numColorAttachments);
+    ShaderPair(std::string str, vk::raii::Device& device, std::vector<vk::Format> imageFormats, VmaAllocator& allocator, int numColorAttachments);
 
 
-        std::string getIdentifier() const;
-        void bind(vk::raii::CommandBuffer &cmd, int frameIndex) override;
-        vk::raii::PipelineLayout& getPipelineLayout();
-    private:
-        void setUpPipeline() override;
+
+        void bind(vk::raii::CommandBuffer &cmd, std::array<std::vector<vk::raii::DescriptorSet>, 3>& descriptorSets, int frameIndex) override;
+        vk::raii::PipelineLayout& getPipelineLayout() override;
+        void setUpPipeline(std::vector<vk::DescriptorSetLayout> descSetLayouts);
+        std::unique_ptr<ShaderPipeline> clone() override;
+
 };
 
 

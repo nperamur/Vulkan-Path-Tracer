@@ -16,10 +16,10 @@
 
 
 AccelerationStructureManager::AccelerationStructureManager(vk::raii::Device &device,vk::raii::PhysicalDevice &physicalDevice, VmaAllocator* allocator) {
-    this -> device = &device;
-    this -> physicalDevice = physicalDevice;
-    this -> allocator = allocator;
-    this -> geometry = {};
+    this->device = &device;
+    this->physicalDevice = physicalDevice;
+    this->allocator = allocator;
+    this->geometry = {};
     tlasData.emplace(AccelerationStructureData{.handle = nullptr, .buffer = nullptr, .allocation = nullptr, .deviceAddress = 0});
 
 }
@@ -46,7 +46,7 @@ void AccelerationStructureManager::createScratchBuffers(
         } else {
             primitiveCount = geometry.blasGeometry[i].primitiveCount;
         }
-        vk::AccelerationStructureBuildSizesInfoKHR sizeInfo = device -> getAccelerationStructureBuildSizesKHR(
+        vk::AccelerationStructureBuildSizesInfoKHR sizeInfo = device->getAccelerationStructureBuildSizesKHR(
             vk::AccelerationStructureBuildTypeKHR::eDevice,
             buildInfo,
             primitiveCount
@@ -69,7 +69,7 @@ void AccelerationStructureManager::createScratchBuffers(
         vk::BufferDeviceAddressInfo deviceAddressInfo(
             scratchBuffer
         );
-        vk::DeviceAddress address = device -> getBufferAddress(deviceAddressInfo);
+        vk::DeviceAddress address = device->getBufferAddress(deviceAddressInfo);
         vk::DeviceAddress alignedAddress = (address + scratchAlign - 1) & ~(scratchAlign - 1);
         buildInfo.setScratchData(alignedAddress);
         scratchBuffers[i] = scratchBuffer;
@@ -86,10 +86,10 @@ void AccelerationStructureManager::build(std::vector<Entity*> entities, MVP& mvp
     vk::CommandPoolCreateInfo poolInfo(vk::CommandPoolCreateFlagBits::eResetCommandBuffer, 0);
     vk::raii::CommandPool commandPool(*device, poolInfo);
     vk::CommandBufferAllocateInfo cmdAllocInfo(*commandPool, vk::CommandBufferLevel::ePrimary, 1);
-    vk::raii::CommandBuffers commandBuffers = device -> allocateCommandBuffers(cmdAllocInfo);
+    vk::raii::CommandBuffers commandBuffers = device->allocateCommandBuffers(cmdAllocInfo);
     vk::CommandBufferBeginInfo beginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
     vk::SubmitInfo submitInfo({}, {}, *commandBuffers[0]);
-    vk::Queue queue = device -> getQueue(0, 0);
+    vk::Queue queue = device->getQueue(0, 0);
     queue.waitIdle();
     commandBuffers[0].begin(beginInfo);
     std::vector<vk::AccelerationStructureBuildGeometryInfoKHR> buildInfos;
@@ -189,13 +189,13 @@ void AccelerationStructureManager::buildTLAS(vk::raii::CommandBuffer& commandBuf
     vk::AccelerationStructureBuildRangeInfoKHR rangeInfo;
     buildAccelerationStructure(
         vk::AccelerationStructureTypeKHR::eTopLevel,
-        &tlasData -> handle,
+        &tlasData->handle,
         geometry.tlasGeometry.primitiveCount,
         geometry.tlasGeometry.geometry,
         commandBuffer,
-        &tlasData -> buffer,
-        &tlasData -> allocation,
-        &tlasData -> deviceAddress,
+        &tlasData->buffer,
+        &tlasData->allocation,
+        &tlasData->deviceAddress,
         &buildInfo,
         &rangeInfo
     );
@@ -227,7 +227,7 @@ void AccelerationStructureManager::buildAccelerationStructure(vk::AccelerationSt
     );
 
 
-    vk::AccelerationStructureBuildSizesInfoKHR sizeInfo = device -> getAccelerationStructureBuildSizesKHR(
+    vk::AccelerationStructureBuildSizesInfoKHR sizeInfo = device->getAccelerationStructureBuildSizesKHR(
         vk::AccelerationStructureBuildTypeKHR::eDevice,
         *buildInfo,
         {primitiveCount}
@@ -264,12 +264,12 @@ void AccelerationStructureManager::buildAccelerationStructure(vk::AccelerationSt
     );
     auto as = device->createAccelerationStructureKHR(accelerationStructureCreateInfo);
 
-    buildInfo -> setDstAccelerationStructure(as);
+    buildInfo->setDstAccelerationStructure(as);
 
     vk::AccelerationStructureDeviceAddressInfoKHR asDeviceAddressInfo(
         as
     );
-    vk::DeviceAddress asDeviceAddress = device -> getAccelerationStructureAddressKHR(asDeviceAddressInfo);
+    vk::DeviceAddress asDeviceAddress = device->getAccelerationStructureAddressKHR(asDeviceAddressInfo);
 
 
     vk::MemoryBarrier2 asBarrier(
@@ -305,25 +305,25 @@ void AccelerationStructureManager::buildTLASGeometry(std::vector<AccelerationStr
     int i = 0;
     int materialIndex = 0;
     for (Entity* entity : entities) {
-        // if (entity -> isEmissive()) {
-        //     if (entity -> hasMaterial()) {
+        // if (entity->isEmissive()) {
+        //     if (entity->hasMaterial()) {
         //         materialIndex++;
         //     }
         //     continue;
         // }
-        entity -> updateTransformationMatrix();
-        glm::mat4 transposed = glm::transpose(mvp -> transformation);
+        entity->updateTransformationMatrix();
+        glm::mat4 transposed = glm::transpose(mvp->transformation);
         vk::TransformMatrixKHR transformMatrix;
         memcpy(&transformMatrix, &transposed, sizeof(vk::TransformMatrixKHR));
         vk::AccelerationStructureInstanceKHR asInstance(
             transformMatrix,
-            (entity -> hasMaterial()) ? materialIndex : 0,
+            (entity->hasMaterial()) ? materialIndex : 0,
             0xFF,
-            (entity -> hasMaterial()) ? (materialIndex) : 0,
+            (entity->hasMaterial()) ? (materialIndex) : 0,
             {},
             blasData[i].deviceAddress
         );
-        if (entity -> hasMaterial()) {
+        if (entity->hasMaterial()) {
             materialIndex++;
         }
         instances.push_back(asInstance);
@@ -350,7 +350,7 @@ void AccelerationStructureManager::buildTLASGeometry(std::vector<AccelerationStr
     vk::BufferDeviceAddressInfo addressInfo(
         instanceBuffer
     );
-    vk::DeviceAddress instanceAddress = device -> getBufferAddress(addressInfo);
+    vk::DeviceAddress instanceAddress = device->getBufferAddress(addressInfo);
     vk::DeviceOrHostAddressConstKHR address(instanceAddress);
     vk::AccelerationStructureGeometryInstancesDataKHR instanceGeometry(
         VK_FALSE,
@@ -366,7 +366,7 @@ void AccelerationStructureManager::buildTLASGeometry(std::vector<AccelerationStr
 
     );
 
-    this -> geometry.tlasGeometry.geometry = tlasGeometry;
+    this->geometry.tlasGeometry.geometry = tlasGeometry;
 }
 
 
@@ -378,17 +378,17 @@ void AccelerationStructureManager::buildBLASGeometry(std::vector<Entity*> entiti
 
     int i = 0;
     for (Entity* entity : entities) {
-        // if (entity -> isEmissive()) {
+        // if (entity->isEmissive()) {
         //     continue;
         // }
         vk::BufferDeviceAddressInfo vertexBufferDeviceAddressInfo(
-            *entity -> getModel().vertexBuffer
+            *entity->getModel().vertexBuffer
         );
-        vk::DeviceAddress vertexAddress = device -> getBufferAddress(vertexBufferDeviceAddressInfo);
+        vk::DeviceAddress vertexAddress = device->getBufferAddress(vertexBufferDeviceAddressInfo);
         vk::BufferDeviceAddressInfo indexBufferDeviceAddressInfo(
-            *entity -> getModel().indexBuffer
+            *entity->getModel().indexBuffer
         );
-        vk::DeviceAddress indexAddress = device -> getBufferAddress(indexBufferDeviceAddressInfo);
+        vk::DeviceAddress indexAddress = device->getBufferAddress(indexBufferDeviceAddressInfo);
 
         vk::DeviceOrHostAddressConstKHR vertexData(vertexAddress);
         vk::DeviceOrHostAddressConstKHR indexData(indexAddress);
@@ -396,7 +396,7 @@ void AccelerationStructureManager::buildBLASGeometry(std::vector<Entity*> entiti
             vk::Format::eR32G32B32Sfloat,
             vertexData,
             sizeof(float) * 3,
-            entity -> getModel().numVertices - 1,
+            entity->getModel().numVertices - 1,
             vk::IndexType::eUint32,
             indexData,
             {}
@@ -406,12 +406,12 @@ void AccelerationStructureManager::buildBLASGeometry(std::vector<Entity*> entiti
         vk::AccelerationStructureGeometryKHR triangleGeometry(
             vk::GeometryTypeKHR::eTriangles,
             asGeometryData,
-            entity -> isOpaque() ?  vk::GeometryFlagBitsKHR::eOpaque : vk::GeometryFlagBitsKHR::eNoDuplicateAnyHitInvocation
+            entity->isOpaque() ?  vk::GeometryFlagBitsKHR::eOpaque : vk::GeometryFlagBitsKHR::eNoDuplicateAnyHitInvocation
 
         );
 
 
-        GeometryData geometryData = {.geometry = triangleGeometry, .primitiveCount = (uint32_t)(entity -> getModel().numIndices / 3)};
+        GeometryData geometryData = {.geometry = triangleGeometry, .primitiveCount = (uint32_t)(entity->getModel().numIndices / 3)};
         geometry.blasGeometry.push_back(geometryData);
         i++;
     }
@@ -421,7 +421,7 @@ void AccelerationStructureManager::buildBLASGeometry(std::vector<Entity*> entiti
 }
 
 void AccelerationStructureManager::cleanUp() {
-    vmaDestroyBuffer(*allocator, tlasData ->buffer, tlasData -> allocation);
+    vmaDestroyBuffer(*allocator, tlasData->buffer, tlasData->allocation);
     for (auto& blas : blasData) {
         vmaDestroyBuffer(*allocator, blas.buffer, blas.allocation);
     }

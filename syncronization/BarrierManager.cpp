@@ -73,6 +73,7 @@ vk::Flags<vk::PipelineStageFlagBits2> BarrierManager::resolveStage(uint32_t stat
     if (state & vertexShader) return vk::PipelineStageFlagBits2::eVertexShader;
     if (state & fragmentShader) return vk::PipelineStageFlagBits2::eFragmentShader;
     if (state & transferStage) return vk::PipelineStageFlagBits2::eTransfer;
+    if (state & compute) return vk::PipelineStageFlagBits2::eComputeShader;
     if (state & allCommands) return vk::PipelineStageFlagBits2::eAllCommands;
     if (state & hostStage) return vk::PipelineStageFlagBits2::eHost;
     throw std::runtime_error("Cannot resolve empty stage");
@@ -90,7 +91,7 @@ vk::Flags<vk::AccessFlagBits2> BarrierManager::resolveAccess(uint32_t state) {
 vk::Flags<vk::AccessFlagBits2> BarrierManager::resolveRead(uint32_t state) {
     vk::AccessFlagBits2 samplerBit = (state & sampler) ? vk::AccessFlagBits2::eShaderSampledRead : vk::AccessFlagBits2::eNone;
     if (state & transfer) return vk::AccessFlagBits2::eTransferRead;
-    if (state & storageImage) return (samplerBit != vk::AccessFlagBits2::eNone) ? samplerBit : vk::AccessFlagBits2::eShaderStorageRead;
+    if (state & storageImage || state & storageBuffer) return (samplerBit != vk::AccessFlagBits2::eNone) ? samplerBit : vk::AccessFlagBits2::eShaderStorageRead;
     if (state & ubo) return vk::AccessFlagBits2::eUniformRead;
     if (state & vertex) return vk::AccessFlagBits2::eVertexAttributeRead;
     if (state & accelerationStructure) return vk::AccessFlagBits2::eAccelerationStructureReadKHR;
@@ -102,7 +103,7 @@ vk::Flags<vk::AccessFlagBits2> BarrierManager::resolveRead(uint32_t state) {
 
 vk::Flags<vk::AccessFlagBits2> BarrierManager::resolveWrite(uint32_t state) {
     if (state & transfer) return vk::AccessFlagBits2::eTransferWrite;
-    if (state & storageImage) return vk::AccessFlagBits2::eShaderStorageWrite;
+    if (state & storageImage || state & storageBuffer) return vk::AccessFlagBits2::eShaderStorageWrite;
     if (state & accelerationStructure) return vk::AccessFlagBits2::eAccelerationStructureWriteKHR;
     if (state & color) return vk::AccessFlagBits2::eColorAttachmentWrite;
     if (state & depth) return vk::AccessFlagBits2::eDepthStencilAttachmentWrite;

@@ -76,14 +76,14 @@ class Entity {
         }
 
         void setEmission(std::vector<float>* vertices, int index, int stride) {
-            this -> emissiveVertices = vertices;
-            this -> emissiveIndex = index;
-            this -> emissiveStride = stride;
+            this->emissiveVertices = vertices;
+            this->emissiveIndex = index;
+            this->emissiveStride = stride;
 
         }
 
         void setOpaque(bool isOpaque) {
-            this -> opaque = isOpaque;
+            this->opaque = isOpaque;
         }
 
         [[nodiscard]] bool isOpaque() const {

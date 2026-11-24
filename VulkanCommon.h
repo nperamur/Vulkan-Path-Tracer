@@ -1,6 +1,4 @@
-//
-// Created by neele on 4/23/2026.
-//
+
 
 #ifndef VULKAN_TEST_COMMONUTILS_H
 #define VULKAN_TEST_COMMONUTILS_H
@@ -11,6 +9,7 @@
 #include "glm/glm.hpp"
 #include "glm/ext/matrix_clip_space.hpp"
 #include "glm/ext/matrix_transform.hpp"
+
 #include "shader-pipeline/ShaderPipeline.h"
 
 struct MVP {
@@ -24,6 +23,7 @@ struct alignas(16) DirectionalLight {
     glm::vec4 playerPos = glm::vec4(0.0f);
     int frameCount = 0;
 };
+
 struct alignas(16) LightData {
     glm::vec3 emissionFactor;
     int triangleCDFStartIndex;
@@ -39,11 +39,27 @@ struct AABB {
     glm::vec3 max;
 };
 
+
 namespace Config {
     inline constexpr int maxFramesInFlight = 3;
 }
 
+struct DescriptorBinding {
+    uint32_t set;
+    uint32_t binding;
 
+    bool operator==(const DescriptorBinding& other) const {
+        return set == other.set && binding == other.binding;
+    }
+};
+
+struct DescriptorKeyHash {
+    std::size_t operator()(const DescriptorBinding& k) const {
+        std::size_t h1 = std::hash<uint32_t>{}(k.set);
+        std::size_t h2 = std::hash<uint32_t>{}(k.binding);
+        return h1 ^ (h2 << 1);
+    }
+};
 
 //Shader slots
 namespace RTShaderSlots {
@@ -65,25 +81,25 @@ namespace RTShaderSlots {
 }
 
 namespace ForwardPassShaderSlots {
-    inline constexpr DescriptorBinding lightUBO = {.set = 0,.binding = 0};
+    inline constexpr DescriptorBinding lightUBO = {.set = 1,.binding = 1};
     inline constexpr DescriptorBinding forwardPassUBO = {.set = 1,.binding = 0};
-    inline constexpr DescriptorBinding mvp = {.set = 1,.binding = 1};
 }
 
 
 namespace CombineShaderSlots {
-    inline constexpr DescriptorBinding lightUBO = {.set = 1,.binding = 0};
     inline constexpr DescriptorBinding firstImage = {.set = 0,.binding = 0};
     inline constexpr DescriptorBinding secondImage = {.set = 0,.binding = 1};
     inline constexpr DescriptorBinding historyBuffer = {.set = 0,.binding = 2};
-    inline constexpr DescriptorBinding historyBuffer2 = {.set = 0,.binding = 2};
-
 }
 
 namespace ToneMappingShaderSlots {
     inline constexpr DescriptorBinding baseImage = {.set = 0,.binding = 0};
 }
 
+namespace LuminancePassShaderSlots {
+    inline constexpr DescriptorBinding inputImage = {.set = 0, .binding = 0};
+    inline constexpr DescriptorBinding histogram = {.set = 1, .binding = 0};
+}
 
 
 class VulkanCommon {

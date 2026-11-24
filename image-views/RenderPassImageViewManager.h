@@ -3,7 +3,7 @@
 #define VULKAN_TEST_IMAGEVIEWMANAGER_H
 #include <string>
 #include <vector>
-
+#include "../shader-pipeline/ShaderDescriptorSets.h"
 #include "../VulkanCommon.h"
 #include "../shader-pipeline/ShaderPipeline.h"
 
@@ -31,6 +31,8 @@ class RenderPassImageViewManager {
     void registerImage(std::string id, VkFormat format, int width, int height);
 
     void registerImage(std::string id, VkFormat format, int width, int height, int numAllocated);
+
+    void resizeImage(std::string id, int width, int height, int numAllocated);
 
     void resizeImage(std::string id, int width, int height);
 

@@ -14,7 +14,7 @@ Entity::Entity(std::string identifier, Model&& model, glm::mat4& transform) : tr
 
 Entity::Entity(std::string identifier, Model&& model, Material material, glm::mat4& transform) : transform(transform), model(std::move(model)) {
     this->identifier = std::move(identifier);
-    this -> material = material;
+    this->material = material;
 }
 
 void Entity::updateTransformationMatrix() {
@@ -24,8 +24,8 @@ void Entity::updateTransformationMatrix() {
     transformation = glm::rotate(transformation, glm::radians(rotation.x), glm::vec3(1, 0, 0));
     transformation = glm::rotate(transformation, glm::radians(rotation.y), glm::vec3(0, 1, 0));
     transformation = glm::rotate(transformation, glm::radians(rotation.z), glm::vec3(0, 0, 1));
-    this -> transform = parentTransform * transformation;
-    this -> material -> modelMatrix = parentTransform * transformation;
+    this->transform = parentTransform * transformation;
+    this->material->modelMatrix = parentTransform * transformation;
 }
 
 void Entity::updateEmissiveVertices() {
@@ -66,16 +66,16 @@ void Entity::increaseScale(glm::vec3 v) {
 }
 
 void Entity::setParentTransform(glm::mat4& parentTransformation) {
-    this -> parentTransform = parentTransformation;
+    this->parentTransform = parentTransformation;
 }
 
 
 bool Entity::hasMaterial() {
-    return this -> material != std::nullopt;
+    return this->material != std::nullopt;
 }
 
 Material Entity::getMaterial() {
-    return this -> material.value();
+    return this->material.value();
 }
 
 Model& Entity::getModel() {
@@ -83,23 +83,23 @@ Model& Entity::getModel() {
 }
 
 void Entity::setMaterial(Material newMaterial) {
-    this -> material = newMaterial;
+    this->material = newMaterial;
 }
 
 void Entity::setVertexAddress(uint64_t vertexAddress) {
-    this -> material -> vertexAddress = vertexAddress;
+    this->material->vertexAddress = vertexAddress;
 }
 
 void Entity::setIndexAddress(uint64_t indexAddress) {
-    this -> material -> indexAddress = indexAddress;
+    this->material->indexAddress = indexAddress;
 }
 
 void Entity::setNormalAddress(uint64_t normalAddress) {
-    this -> material -> normalAddress = normalAddress;
+    this->material->normalAddress = normalAddress;
 }
 
 void Entity::setTextureCoordsAddress(uint64_t textureCoordsAddress) {
-    this -> material -> textureCoordsAddress = textureCoordsAddress;
+    this->material->textureCoordsAddress = textureCoordsAddress;
 }
 
 std::string Entity::getIdentifier() {

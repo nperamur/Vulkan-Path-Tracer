@@ -2,10 +2,10 @@
 #define VULKAN_TEST_RENDERER_H
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #define GLM_ENABLE_EXPERIMENTAL
+
 #include <complex.h>
 
 #include "../Loader.h"
-#include "../shader-pipeline/ShaderPipelineRegistry.h"
 #include "vk_mem_alloc.h"
 #include "glm/fwd.hpp"
 #include "glm/glm.hpp"
@@ -16,9 +16,15 @@
 #include "../image-views/RenderPassImageViewManager.h"
 #include "../scene/SceneManager.h"
 #include "RenderGraph.h"
+#include "ResourceManager.h"
+#include "../shader-pipeline/ShaderDescriptorSets.h"
 #include "../image-views/TextureBufferManager.h"
 #include "../syncronization/BarrierManager.h"
+#include "../shader-pipeline/ShaderRegistry.h"
 #define ID(name, str) inline constexpr const char* name = str;
+
+
+class ShaderPair;
 
 
 namespace Shaders {
@@ -26,6 +32,7 @@ namespace Shaders {
     ID(raytracing, "raytracing")
     ID(combineShader, "combineShader")
     ID(toneMapping, "tonemapping")
+    ID(luminancePass, "luminancePass")
 }
 
 namespace StorageImages {
@@ -53,11 +60,13 @@ struct InverseViewProj {
 
 
 
+constexpr int NUM_WORKGROUP_THREADS = 16;
+constexpr int NUM_HISTOGRAM_BINS = 16;
 
 class Renderer {
-    ShaderPipelineRegistry* shaderPipelineRegistry;
+    ShaderRegistry* shaderRegistry;
     vk::raii::Device* device;
-    const VmaAllocator* allocator;
+    VmaAllocator* allocator;
     std::optional<BarrierManager> barrierManager;
 
     // VkBuffer instanceBuffer;
@@ -77,6 +86,7 @@ class Renderer {
 
     MVP mvp;
     RenderGraph renderGraph;
+    std::optional<ResourceManager> resourceManager;
     // Geometry geometry;
 
     std::array<TextureView, Config::maxFramesInFlight> depthTextureViews;
@@ -92,25 +102,28 @@ class Renderer {
 
     Model screenQuad;
 
-    
-
 
     public:
 
-    Renderer(ShaderPipelineRegistry &shaderPipelineRegistry, vk::raii::Device &device, vk::Format &swapChainImageFormat, vk::Extent2D& swapChainExtent, vk::raii::PhysicalDevice& physicalDevice, VmaAllocator* allocator);
+    Renderer(ShaderRegistry &shaderPipelineRegistry, vk::raii::Device &device, vk::Format &swapChainImageFormat, vk::Extent2D& swapChainExtent, vk::raii::PhysicalDevice& physicalDevice, VmaAllocator* allocator);
 
     void render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageView &swapChainImageView, vk::raii::ImageView &depthImageView, vk::Image
                 &, VkImage depthImage, int frameIndex);
 
     void cleanUp();
+    void reloadShaders();
 
 
 private:
     void renderModel(vk::raii::CommandBuffer &commandBuffer, Model &model, int instanceIndex, vk::Viewport viewport, vk::Rect2D rect2D);
-    void resizeImageViews(ShaderPair* combineShaders, ShaderPair *toneMappingShader, RaytracingShaderPipeline* rtShaderPipeline, vk::raii::ImageView& depthImageView, int width, int height, int frameIndex);
-    glm::mat4 createProjectionMatrix();
+    void resizeImageViews(ShaderDescriptorSets& rtDescriptorSets, vk::raii::ImageView& depthImageView, int width, int height, int frameIndex);
+    static glm::mat4 createProjectionMatrix();
     void traceRays(vk::raii::CommandBuffer &commandBuffer, vk::Viewport viewport, vk::Rect2D rect2D, int width, int height, int depth);
     void initScreenQuad(vk::raii::PhysicalDevice& physicalDevice);
+    void dispatchCompute(vk::raii::CommandBuffer &commandBuffer, int width, int height);
+
+    int calculateGroupCount(float resolution);
+
 };
 
 

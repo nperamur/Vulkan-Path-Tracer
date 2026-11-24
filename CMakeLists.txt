@@ -27,8 +27,6 @@ add_executable(vulkan_pathtracer Application.cpp Application.h
     shader-pipeline/ShaderPair.h
     shader-pipeline/ShaderProgram.cpp
     shader-pipeline/ShaderProgram.h
-    shader-pipeline/ShaderPipelineRegistry.cpp
-    shader-pipeline/ShaderPipelineRegistry.h
         rendering/Renderer.cpp
         rendering/Renderer.h
     Loader.cpp
@@ -62,9 +60,24 @@ add_executable(vulkan_pathtracer Application.cpp Application.h
         GLTFLoader.h
         image-views/TextureBufferManager.cpp
         image-views/TextureBufferManager.h
+        shader-pipeline/ComputeShaderPipeline.cpp
+        shader-pipeline/ComputeShaderPipeline.h
+        shader-pipeline/ShaderDescriptorSets.cpp
+        shader-pipeline/ShaderDescriptorSets.h
+        shader-pipeline/Shader.cpp
+        shader-pipeline/Shader.h
+        shader-pipeline/ShaderRegistry.cpp
+        shader-pipeline/ShaderRegistry.h
+        rendering/ResourceManager.cpp
+        rendering/ResourceManager.h
+        rendering/RenderSetup.cpp
+        rendering/RenderSetup.h
 )
 target_link_libraries(vulkan_pathtracer PRIVATE glfw glm)
 target_compile_definitions(vulkan_pathtracer PRIVATE GLM_ENABLE_EXPERIMENTAL)
+target_compile_definitions(vulkan_pathtracer PRIVATE
+        CMAKE_EXE="${CMAKE_COMMAND}"
+        BUILD_DIR="${CMAKE_BINARY_DIR}")
 
 option(FORCE_VOLK "Force volk even if Vulkan SDK is found" OFF)
 if (NOT FORCE_VOLK)
@@ -94,6 +107,7 @@ file(GLOB GLSL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.vert
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.frag
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.rgen
+    ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.comp
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.rmiss
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.rchit
     ${CMAKE_CURRENT_SOURCE_DIR}/resources/shaders/*.rahit
@@ -147,8 +161,11 @@ endif()
 if(MSVC)
     add_compile_options(/MP)
 #    target_compile_options(vulkan_pathtracer PRIVATE /we4700 /we4701)
-#    target_compile_options(vulkan_pathtracer PRIVATE /analyze)
+    target_compile_options(vulkan_pathtracer PRIVATE /analyze)
 #    target_compile_options(vulkan_pathtracer PRIVATE /RTC1)
+    target_compile_definitions(vulkan_pathtracer PRIVATE
+            $<$<CONFIG:Debug>:_MSVC_STL_HARDENING=1>
+    )
 
 endif()
 

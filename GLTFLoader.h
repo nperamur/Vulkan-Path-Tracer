@@ -11,15 +11,17 @@
 
 #include "VulkanCommon.h"
 #include "image-views/TextureBufferManager.h"
+#include "rendering/ResourceManager.h"
 
 class GLTFLoader {
 
     TextureBufferManager& textureBufferManager;
+    ResourceManager& resourceManager;
     long imageCounter = 0;
 
     public:
 
-    GLTFLoader(TextureBufferManager& textureBufferManager);
+    GLTFLoader(TextureBufferManager& textureBufferManager, ResourceManager& resourceManager);
     std::vector<Entity> load(std::string name, Loader &loader, vk::raii::Device &device, vk::raii::PhysicalDevice &physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices,
                                 std::vector<LightData>& lightData);
 

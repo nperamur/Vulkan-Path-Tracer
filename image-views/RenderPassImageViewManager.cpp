@@ -10,8 +10,8 @@
 
 
 RenderPassImageViewManager::RenderPassImageViewManager(VmaAllocator*allocator, vk::raii::Device &device) {
-    this -> allocator = allocator;
-    this -> device = &device;
+    this->allocator = allocator;
+    this->device = &device;
 }
 
 
@@ -35,7 +35,7 @@ Image& RenderPassImageViewManager::getImage(const std::string& id, int frameInde
  * Allocates as many images as needed based on the number of in-flight frames
  */
 void RenderPassImageViewManager::registerImage(std::string id, VkFormat format, int width, int height) {
-    registerImage(id, format, width, height, 3);
+    registerImage(id, format, width, height, Config::maxFramesInFlight);
 }
 
 void RenderPassImageViewManager::registerImage(std::string id, VkFormat format, int width, int height, int numAllocated) {
@@ -81,7 +81,7 @@ void RenderPassImageViewManager::registerImage(std::string id, VkFormat format, 
         viewInfo.subresourceRange.baseArrayLayer = 0;
         viewInfo.subresourceRange.layerCount = 1;
 
-        image.imageView = device -> createImageView(viewInfo);
+        image.imageView = device->createImageView(viewInfo);
         image.format = format;
         textureViews[id][i] = {.imageView=image.imageView};
         images.push_back(std::move(image));
@@ -92,7 +92,7 @@ void RenderPassImageViewManager::registerImage(std::string id, VkFormat format, 
 /**
  * Resizes the image by destroying all the images and re-creating them.
  */
-void RenderPassImageViewManager::resizeImage(std::string id, int width, int height) {
+void RenderPassImageViewManager::resizeImage(std::string id, int width, int height, int numAllocated) {
     VkFormat format = {};
     int i = 0;
     while (i < images.size()) {
@@ -109,9 +109,13 @@ void RenderPassImageViewManager::resizeImage(std::string id, int width, int heig
     }
 
 
-    registerImage(id, format, width, height);
+    registerImage(id, format, width, height, numAllocated);
 }
 
+
+void RenderPassImageViewManager::resizeImage(std::string id, int width, int height) {
+   resizeImage(id, width, height, Config::maxFramesInFlight);
+}
 TextureView* RenderPassImageViewManager::getTextureView(std::string id, int frameIndex) {
     return &textureViews[id][frameIndex];
 }

@@ -9,7 +9,9 @@
 #include "Application.h"
 #include "stb_image.h"
 
-GLTFLoader::GLTFLoader(TextureBufferManager &textureBufferManager) : textureBufferManager(textureBufferManager) {}
+
+GLTFLoader::GLTFLoader(TextureBufferManager& textureBufferManager, ResourceManager& resourceManager) : textureBufferManager(textureBufferManager), resourceManager(resourceManager) {
+}
 
 std::vector<Entity> GLTFLoader::load(std::string name, Loader &loader, vk::raii::Device &device,
                                      vk::raii::PhysicalDevice &physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData) {
@@ -104,11 +106,11 @@ void GLTFLoader::processNodes(
                 material.reflectivity = f0Base * specularFactor * specularColorAvg;
                 material.ior = ior;
                 if (gltf.materials[materialIndex].transmission) {
-                    material.transmissionFactor = gltf.materials[materialIndex].transmission -> transmissionFactor;
+                    material.transmissionFactor = gltf.materials[materialIndex].transmission->transmissionFactor;
                 }
 
                 if (gltf.materials[materialIndex].pbrData.baseColorTexture.has_value()) {
-                    auto& texture = gltf.textures[gltf.materials[materialIndex].pbrData.baseColorTexture -> textureIndex];
+                    auto& texture = gltf.textures[gltf.materials[materialIndex].pbrData.baseColorTexture->textureIndex];
                     if (texture.imageIndex.has_value()) {
                         auto& image = gltf.images[texture.imageIndex.value()];
                         uploadTexture(image, TextureBuffers::baseColor,gltf, name, device, &material.baseColorTextureIndex, VK_FORMAT_R8G8B8A8_SRGB);
@@ -116,7 +118,7 @@ void GLTFLoader::processNodes(
                 }
 
                 if (gltf.materials[materialIndex].normalTexture.has_value()) {
-                    auto& texture = gltf.textures[gltf.materials[materialIndex].normalTexture -> textureIndex];
+                    auto& texture = gltf.textures[gltf.materials[materialIndex].normalTexture->textureIndex];
                     if (texture.imageIndex.has_value()) {
                         auto& image = gltf.images[texture.imageIndex.value()];
                         uploadTexture(image, TextureBuffers::normalMap,gltf, name, device, &material.normalMapTextureIndex, VK_FORMAT_R8G8B8A8_UNORM);
@@ -124,7 +126,7 @@ void GLTFLoader::processNodes(
                 }
 
                 if (gltf.materials[materialIndex].pbrData.metallicRoughnessTexture) {
-                    auto& texture = gltf.textures[gltf.materials[materialIndex].pbrData.metallicRoughnessTexture -> textureIndex];
+                    auto& texture = gltf.textures[gltf.materials[materialIndex].pbrData.metallicRoughnessTexture->textureIndex];
                     if (texture.imageIndex.has_value()) {
                         auto& image = gltf.images[texture.imageIndex.value()];
                         uploadTexture(image, TextureBuffers::metallicRoughnessMap,gltf, name, device, &material.metallicRoughnessMapTextureIndex, VK_FORMAT_R8G8B8A8_UNORM);
@@ -133,7 +135,7 @@ void GLTFLoader::processNodes(
                 imageCounter++;
 
 
-                //glm::vec3 specColorFactor = glm::make_vec3(gltf.materials[materialIndex].specular.get() -> specularColorFactor.data());
+                //glm::vec3 specColorFactor = glm::make_vec3(gltf.materials[materialIndex].specular.get()->specularColorFactor.data());
 
 
 
@@ -302,8 +304,8 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
     std::string imageId = textureBuffer + std::to_string(imageCounter);
     int textureIndex = textureBufferManager.getTextureViews(textureBuffer).size();
     *textureIndexPtr = textureIndex;
-    textureBufferManager.registerImage(imageId, textureBuffer, format, width, height);
-    VmaAllocator allocator = Application::get() -> getMemoryAllocator();
+    resourceManager.addTextureBufferImage(imageId, textureBuffer, format, width, height);;
+    VmaAllocator allocator = Application::get()->getMemoryAllocator();
 
     VkBuffer buffer;
     VmaAllocation allocation;
@@ -374,7 +376,7 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
     commandBuffers[0].pipelineBarrier2(depInfo);
     vk::CopyBufferToImageInfo2 copyBufferToImageInfo = vk::CopyBufferToImageInfo2(
         buffer,
-        textureImage -> getImage(),
+        textureImage->getImage(),
         vk::ImageLayout::eTransferDstOptimal,
         1,
         &copyInfo

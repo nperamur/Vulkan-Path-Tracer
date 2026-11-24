@@ -242,7 +242,7 @@ float getTriangleCurvature(vec3 v0, vec3 v1, vec3 v2, vec3 n0, vec3 n1, vec3 n2)
 }
 
 float getAnisotropicTriangleCurvature(vec3 a1, vec3 a2, vec3 e0, vec3 e1, vec3 e2, vec3 normal, vec3 n0, vec3 n1, vec3 n2, float coneSpread, float width, vec3 rayDir) {
-    mat3 M = transpose(mat3(normalize(a1), normalize(a2), normal));
+    mat3 M = transpose(mat3(a1 / max(length(a1), 1e-8), a2 / max(length(a2), 1e-8), normal));
     vec3 e01 = M * e0;
     vec3 e12 = M * e1;
     vec3 e20 = M * e2;
@@ -252,9 +252,9 @@ float getAnisotropicTriangleCurvature(vec3 a1, vec3 a2, vec3 e0, vec3 e1, vec3 e
     float lenA1A2 = lenA1 * lenA2;
     float lenA1Squared = lenA1 * lenA1;
     float lenA2Squared = lenA2 * lenA2;
-    float l01 = lenA1A2 / (sqrt(lenA1Squared * e01.y * e01.y + lenA2Squared * e01.x * e01.x));
-    float l12 = lenA1A2 / (sqrt(lenA1Squared * e12.y * e12.y + lenA2Squared * e12.x * e12.x));
-    float l20 = lenA1A2 / (sqrt(lenA1Squared * e20.y * e20.y + lenA2Squared * e20.x * e20.x));
+    float l01 = lenA1A2 / max((sqrt(lenA1Squared * e01.y * e01.y + lenA2Squared * e01.x * e01.x)), 1e-8);
+    float l12 = lenA1A2 / max((sqrt(lenA1Squared * e12.y * e12.y + lenA2Squared * e12.x * e12.x)), 1e-8);
+    float l20 = lenA1A2 / max((sqrt(lenA1Squared * e20.y * e20.y + lenA2Squared * e20.x * e20.x)), 1e-8);
 
     float k01 = dot(n1 - n0, e0) / max(dot(e0, e0), 1e-8);
     float k12 = dot(n2 - n1, e1) / max(dot(e1, e1), 1e-8);
@@ -853,7 +853,7 @@ void processBounce(
     }
 }
 
-vec3 getInterpolatedNormal(in vec3 origin, in vec3 v0, in vec3 v1, in vec3 v2, in vec3 n0, in vec3 n1, in vec3 n2, in vec3 rayDir) {
+vec3 getInterpolatedNormal(in vec3 origin, in vec3 v0, in vec3 v1, in vec3 v2, in vec3 n0, in vec3 n1, in vec3 n2, in vec3 rayDir, in vec3 geometricNormal) {
     vec3 ep = origin - v0;
     vec3 e0 = v1 - v0;
     vec3 e1 = v2 - v0;
@@ -868,6 +868,13 @@ vec3 getInterpolatedNormal(in vec3 origin, in vec3 v0, in vec3 v1, in vec3 v2, i
     float w = 1.0 - u - v;
     vec3 normal = normalize(w * n0 + u * n1 + v * n2);
     if (dot(normal, -rayDir) < 0.0) normal = -normal;
+
+    vec3 reflected = reflect(rayDir, normal);
+    float belowPlane = dot(reflected, geometricNormal);
+    if (belowPlane < 0.0) {
+        vec3 correctedReflected = normalize(reflected - geometricNormal * belowPlane);
+        normal = normalize(-rayDir + correctedReflected);
+    }
     return normal;
 }
 
@@ -898,7 +905,6 @@ void main() {
     vec3 prevRayDir = gl_WorldRayDirectionEXT;
     vec3 rayDir = gl_WorldRayDirectionEXT;
     vec3 prevOrigin = gl_WorldRayOriginEXT;
-    vec3 origin = prevOrigin + rayDir * gl_HitTEXT;
     bool mis = getPrevBounceMis(rayPayload.pathInfo);
     float lightDirectionPDF;
     vec3 emissionColor;
@@ -918,6 +924,7 @@ void main() {
     float roughness = material.roughness;
     float metalness = material.metalness;
     vec3 normal = calculateFaceNormal(primitiveIndex, rayDir, material, v0, v1, v2, i0, i1, i2);
+    vec3 origin = prevOrigin + rayDir * gl_HitTEXT;
     vec3 accumulatedLight = rayPayload.accumulation;
     vec3 throughput = rayPayload.throughput;
     materialIndex = int(materialIndex);
@@ -978,7 +985,7 @@ void main() {
     }
 
     if (INTERPOLATED_NORMALS) {
-       normal = getInterpolatedNormal(origin.xyz, v0, v1, v2, n0, n1, n2, prevRayDir);
+       normal = getInterpolatedNormal(origin.xyz, v0, v1, v2, n0, n1, n2, prevRayDir, normal);
     }
 
     //if (getBounceCount(rayPayload.pathInfo) == 0) {
@@ -1019,7 +1026,7 @@ void main() {
     rayDir = normalize(rayDir);
 
     rayPayload.accumulation = accumulatedLight;
-    rayPayload.pathInfo = setPrevBounceMis(rayPayload.pathInfo, mis);
+    rayPayload.pathInfo = setPrevBounceMis(rayPayload.pathInfo, roughness != 0 && lightDirectionPDF > 0);
 
     rayPayload.coneData = packHalf2x16(vec2(coneWidth, coneSpread));
     rayPayload.nextRayDir = packSnorm2x16(octEncode(rayDir));

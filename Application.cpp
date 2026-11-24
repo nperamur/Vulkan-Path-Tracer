@@ -44,7 +44,7 @@ void Application::run() {
 void Application::cleanUp(GLFWwindow* window) {
     device->waitIdle();
     commandPool->reset();
-    renderer -> cleanUp();
+    renderer->cleanUp();
     for (int i = 0; i < Config::maxFramesInFlight; i++) {
         vmaDestroyImage(allocator, depthImages[i], depthImageAllocations[i]);
     }
@@ -60,8 +60,16 @@ void Application::loop(GLFWwindow* window) {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         camera.handleInputs();
+        if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS) {
+            #if defined(CMAKE_EXE) && defined(BUILD_DIR)
+                std::string cmd = std::string("\"\"") + CMAKE_EXE + "\" --build \""
+                                + BUILD_DIR + "\" --target shaders\"";
+                std::system(cmd.c_str());
+            #endif
+                renderer->reloadShaders();
+        }
         int width, height;
-        glfwGetFramebufferSize(Application::get() -> getWindow(), &width, &height);
+        glfwGetFramebufferSize(Application::get()->getWindow(), &width, &height);
         if (width == 0 || height == 0) {
             glfwWaitEvents();
             continue;
@@ -81,20 +89,27 @@ void Application::loop(GLFWwindow* window) {
         int imageIndex = getNextImage(acquireIndex.first);
         if (imageIndex == -1) {
             //std::cout << "Swapchain next image retrieval failed";
-            device -> waitIdle();
+            device->waitIdle();
             currentFrame = 0;
             continue;
         }
         if (imagesInFlight[imageIndex]) {
-            device->waitForFences({imagesInFlight[imageIndex]}, VK_TRUE, UINT64_MAX);
+            vk::Result result = device->waitForFences({imagesInFlight[imageIndex]}, VK_TRUE, UINT64_MAX);
+            if (result == vk::Result::eTimeout) {
+                continue;
+            }
+            if (result != vk::Result::eSuccess) {
+                std::cout << "Wait for fences failed. Shutting down.\n";
+                return;
+            }
             imagesInFlight[imageIndex] = VK_NULL_HANDLE;
             imageAvailableSemaphoresInFlight[imageIndex] = VK_NULL_HANDLE;
         }
         imagesInFlight[imageIndex] = *syncHostWithDeviceFences.at(acquireIndex.first);
         imageAvailableSemaphoresInFlight[imageIndex] = *imageAvailableSemaphores.at(acquireIndex.first);
         commandBuffers->at(imageIndex).reset();
-        renderer -> render(commandBuffers->at(imageIndex), imageViews.at(imageIndex),
-            depthImageViews[imageIndex].value(), swapChain -> getImages().at(imageIndex), depthImages[imageIndex], imageIndex);
+        renderer->render(commandBuffers->at(imageIndex), imageViews.at(imageIndex),
+            depthImageViews[imageIndex].value(), swapChain->getImages().at(imageIndex), depthImages[imageIndex], imageIndex);
         draw(imageIndex, flagBits);
 
         uint32_t image = imageIndex;
@@ -110,9 +125,9 @@ void Application::loop(GLFWwindow* window) {
 
 std::pair<int, bool> Application::getNextAcquireIndex() {
     double maxProgressCount = 0.0;
-    std::unordered_set<int> frameIndices;
+    std::unordered_set<int> availableFrameIndices;
     for (int i = 0; i < Config::maxFramesInFlight; i++) {
-        frameIndices.insert(i);
+        availableFrameIndices.insert(i);
     }
     std::optional<InFlightImageAvailabilitySemaphoreInfo> closestToCompleted = std::nullopt;
 
@@ -138,19 +153,19 @@ std::pair<int, bool> Application::getNextAcquireIndex() {
             maxProgressCount = normalizedProgress;
             closestToCompleted = info;
         }
-        frameIndices.erase(info.acquireIndex);
+        availableFrameIndices.erase(info.acquireIndex);
         i++;
 
     }
 
-    if (frameIndices.empty()) {
+    if (availableFrameIndices.empty()) {
         if (closestToCompleted != std::nullopt) {
             return std::make_pair<>(closestToCompleted->acquireIndex, false);
         } else {
             return std::make_pair<>(-1, false);
         }
     }
-    return std::make_pair<>(*frameIndices.begin(), true);
+    return std::make_pair<>(*availableFrameIndices.begin(), true);
 
 }
 
@@ -236,7 +251,7 @@ void Application::present(const uint32_t *imagePointer, int imageIndex) {
 
 
 int Application::getNextImage(int acquireIndex) {
-    auto [result, imageIndex]  = swapChain -> acquireNextImage(UINT64_MAX, *imageAvailableSemaphores.at(acquireIndex), VK_NULL_HANDLE);
+    auto [result, imageIndex]  = swapChain->acquireNextImage(UINT64_MAX, *imageAvailableSemaphores.at(acquireIndex), VK_NULL_HANDLE);
     if (result != vk::Result::eSuccess) {
         switch (result) {
             case vk::Result::eErrorOutOfDateKHR:
@@ -298,7 +313,7 @@ void Application::createSurface(GLFWwindow* window) {
     VkSurfaceKHR vkSurface;
     glfwCreateWindowSurface(**instance, window, nullptr, &vkSurface);
 
-    this -> surface.emplace(*instance, vkSurface);
+    this->surface.emplace(*instance, vkSurface);
 }
 
 void Application::setupWindow() {
@@ -477,7 +492,7 @@ void Application::setupDevices() {
 
 void Application::setupSwapChain() {
     device->waitIdle();
-    vk::SurfaceCapabilitiesKHR capabilities = physicalDevice -> getSurfaceCapabilitiesKHR(*surface);
+    vk::SurfaceCapabilitiesKHR capabilities = physicalDevice->getSurfaceCapabilitiesKHR(*surface);
     if (capabilities.currentExtent.width == 0 || capabilities.currentExtent.height == 0) return;
     imageViews.clear();
     for (int i = 0; i < imagesInFlight.size(); i++) {
@@ -491,7 +506,7 @@ void Application::setupSwapChain() {
             vmaDestroyImage(allocator, depthImages[i], depthImageAllocations[i]);
         }
     }
-    auto surfaceFormats = physicalDevice -> getSurfaceFormatsKHR(**surface);
+    auto surfaceFormats = physicalDevice->getSurfaceFormatsKHR(**surface);
 
 
     std::optional<vk::ColorSpaceKHR> colorSpace;
@@ -565,7 +580,7 @@ void Application::setupSwapChain() {
 }
 
 void Application::createSwapChainImageViews() {
-    auto images = swapChain -> getImages();
+    auto images = swapChain->getImages();
     for (auto image : images) {
         vk::ImageViewCreateInfo imageViewCreateInfo(
             {},
@@ -584,7 +599,7 @@ void Application::createSwapChainImageViews() {
     }
 
     int width, height;
-    glfwGetFramebufferSize(Application::get() -> getWindow(), &width, &height);
+    glfwGetFramebufferSize(Application::get()->getWindow(), &width, &height);
 
     for (int i = 0; i < Config::maxFramesInFlight; i++) {
         VkImageCreateInfo imageInfo{};
@@ -624,7 +639,7 @@ void Application::createSwapChainImageViews() {
         viewInfo.subresourceRange.levelCount = 1;
         viewInfo.subresourceRange.baseArrayLayer = 0;
         viewInfo.subresourceRange.layerCount = 1;
-        depthImageViews[i].emplace(device -> createImageView(viewInfo));
+        depthImageViews[i].emplace(device->createImageView(viewInfo));
     }
 
 
@@ -651,7 +666,7 @@ void Application::createCommandBuffers() {
 }
 
 void Application::initRenderer() {
-    renderer.emplace(shaderPipelineRegistry, *device, *swapChainImageFormat, *swapChainExtent, *physicalDevice, &allocator);
+    renderer.emplace(shaderRegistry, *device, *swapChainImageFormat, *swapChainExtent, *physicalDevice, &allocator);
 }
 
 void Application::setUpMemoryAllocator() {
@@ -673,7 +688,7 @@ void Application::setUpMemoryAllocator() {
 }
 
 void Application::resetAllCommandBuffers() {
-    commandPool -> reset();
+    commandPool->reset();
 }
 
 int main() {

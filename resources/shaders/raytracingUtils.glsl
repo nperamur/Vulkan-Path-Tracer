@@ -23,9 +23,6 @@ const float directionalLightAngularRadius = 0.00465;
 const float SUN_ANGLE_WEIGHT_MULTIPLIER = 10000;
 const float SUN_RADIANCE = 3.33e5;
 
-
-
-
 const int NUM_SAMPLES_PER_PIXEL = 1;
 const bool INTERPOLATED_NORMALS = true;
 const int NUM_MAX_BOUNCES = 12;
@@ -113,6 +110,7 @@ layout(buffer_reference, std430) buffer TextureCoordsBuffer {
 
 //layout(set = 0, binding = 1) uniform sampler2D depthBuffer;
 //layout(set = 0, binding = 2) uniform sampler2D visibilityBuffer;
+//layout(set = 0, binding = 3) uniform sampler2D normalBuffer;
 layout(set = 0, binding = 4) uniform sampler2D[] baseColorTextures;
 layout(set = 0, binding = 5) uniform sampler2D[] normalMapTextures;
 layout(set = 0, binding = 6) uniform sampler2D[] metallicRoughnessMapTextures;
@@ -195,7 +193,7 @@ uint setPrevBounceDiffuse(uint data, bool diffuse) {
 }
 
 bool getPrevBounceDiffuse(uint data) {
-    return (data & (~PREV_BOUNCE_DIFFUSE_MASK)) > 0;
+    return ((data & (~PREV_BOUNCE_DIFFUSE_MASK)) >> 11) > 0;
 }
 
 uint getStackOp(uint data) {
@@ -207,13 +205,10 @@ uint getBounceCount(uint data) {
 }
 
 bool getPrevBounceMis(uint data) {
-    return (data & (~PREV_BOUNCE_MIS_MASK)) > 0;
+    return ((data & (~PREV_BOUNCE_MIS_MASK)) >> 10) > 0;
 }
 
 
 
 
 
-
-
-//layout(set = 0, binding = 3) uniform sampler2D normalBuffer;

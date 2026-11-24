@@ -4,9 +4,11 @@
 #include <iostream>
 #include <ostream>
 
+
+
 TextureBufferManager::TextureBufferManager(VmaAllocator* allocator, vk::raii::Device &device) {
-    this -> allocator = allocator;
-    this -> device = &device;
+    this->allocator = allocator;
+    this->device = &device;
 }
 
 void TextureBufferManager::registerTextureBuffer(std::string id) {
@@ -53,7 +55,7 @@ void TextureBufferManager::registerImage(std::string imageId, std::string textur
     viewInfo.subresourceRange.baseArrayLayer = 0;
     viewInfo.subresourceRange.layerCount = 1;
 
-    image.imageView = device -> createImageView(viewInfo);
+    image.imageView = device->createImageView(viewInfo);
     image.format = format;
     textureViews[textureBufferId].push_back({.imageView=image.imageView});
     images.insert(std::make_pair(imageId, std::move(image)));

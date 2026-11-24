@@ -4,9 +4,6 @@
 #include "ShaderPipeline.h"
 
 
-struct AccelerationStructureData;
-
-
 
 enum class RaytracingRegion {
     rayGen,
@@ -30,14 +27,15 @@ class RaytracingShaderPipeline : public ShaderPipeline {
     int numMaterials;
 
     public:
-        RaytracingShaderPipeline(std::string string, vk::raii::Device &device, vk::raii::PhysicalDevice &physicalDevice,
-                              VmaAllocator &allocator, DescriptorsInfo desc, int numMaterials);
+
 
         void cleanUp() override;
 
-        void bind(vk::raii::CommandBuffer &commandBuffer, int frameIndex) override;
+        RaytracingShaderPipeline(std::string string, vk::raii::Device &device, vk::raii::PhysicalDevice &physicalDevice,
+                             VmaAllocator &allocator, int numMaterials);
 
-        void setAccelerationStructure(DescriptorBinding descriptorBinding, AccelerationStructureData &tlasData, int frameIndex);
+        void bind(vk::raii::CommandBuffer &commandBuffer, std::array<std::vector<vk::raii::DescriptorSet>, 3>& descriptorSets, int frameIndex) override;
+
 
         vk::StridedDeviceAddressRegionKHR* getRegion(RaytracingRegion region) {
             switch (region) {
@@ -56,12 +54,10 @@ class RaytracingShaderPipeline : public ShaderPipeline {
             }
             return &emptyRegion;
         }
-    vk::raii::PipelineLayout& getPipelineLayout();
-
-    protected:
-        void setUpPipeline() override;
-
-        vk::ShaderStageFlags getShaderStageFlags() override;
+    vk::raii::PipelineLayout& getPipelineLayout() override;
+    void setUpPipeline(std::vector<vk::DescriptorSetLayout> descSetLayouts);
+    std::unique_ptr<ShaderPipeline> clone() override;
+    vk::ShaderStageFlags getShaderStageFlags() override;
 
 };
 

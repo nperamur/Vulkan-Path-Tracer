@@ -14,10 +14,9 @@
 struct AccelerationStructureData;
 
 RaytracingShaderPipeline::RaytracingShaderPipeline(std::string string, vk::raii::Device &device,vk::raii::PhysicalDevice &physicalDevice,
-                                                   VmaAllocator&allocator, DescriptorsInfo desc, int numMaterials
-) : ShaderPipeline(string, device, allocator, desc) {
-    setUpDescriptors();
-    this -> physicalDevice = physicalDevice;
+                                                   VmaAllocator&allocator, int numMaterials
+) : ShaderPipeline(string, device, allocator) {
+    this->physicalDevice = physicalDevice;
     ShaderProgram rayGen(string + "Raygen.rgen.spv", &device, vk::ShaderStageFlagBits::eRaygenKHR);
     ShaderProgram miss(string + "Miss.rmiss.spv", &device, vk::ShaderStageFlagBits::eMissKHR);
     ShaderProgram closestHit(string + "ClosestHit.rchit.spv", &device, vk::ShaderStageFlagBits::eClosestHitKHR);
@@ -27,14 +26,13 @@ RaytracingShaderPipeline::RaytracingShaderPipeline(std::string string, vk::raii:
     shaders.push_back(std::move(miss));
     shaders.push_back(std::move(closestHit));
     shaders.push_back(std::move(anyHit));
-    this -> numMaterials = numMaterials;
-    RaytracingShaderPipeline::setUpPipeline();
+    this->numMaterials = numMaterials;
 
 
 }
 
 
-void RaytracingShaderPipeline::bind(vk::raii::CommandBuffer &commandBuffer, int frameIndex) {
+void RaytracingShaderPipeline::bind(vk::raii::CommandBuffer &commandBuffer, std::array<std::vector<vk::raii::DescriptorSet>, 3>& descriptorSets, int frameIndex) {
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eRayTracingKHR, *rtPipeline);
 
     std::vector<uint32_t> offsets(0, 0);
@@ -52,7 +50,7 @@ vk::raii::PipelineLayout & RaytracingShaderPipeline::getPipelineLayout() {
     return *rtPipelineLayout;
 }
 
-void RaytracingShaderPipeline::setUpPipeline() {
+void RaytracingShaderPipeline::setUpPipeline(std::vector<vk::DescriptorSetLayout> descSetLayouts) {
     std::vector<vk::PipelineShaderStageCreateInfo> info = getStageCreateInfos();
 
     //TODO: Add Any Hit or Intersection if Needed
@@ -77,9 +75,7 @@ void RaytracingShaderPipeline::setUpPipeline() {
     std::array<vk::RayTracingShaderGroupCreateInfoKHR, 3> groups = {raygenGroup, missGroup, triangleHitGroup};
 
 
-    uint32_t count =
-         ((desc.staticData.numUBOs || desc.staticData.numTextureSamplers) ? 1 : 0) +
-         ((desc.dynamicData.numUBOs || desc.dynamicData.numTextureSamplers) ? 1 : 0);
+    uint32_t count = 2;
 
 
     vk::PushConstantRange pushRange(
@@ -87,7 +83,7 @@ void RaytracingShaderPipeline::setUpPipeline() {
         0,
         sizeof(uint32_t)
     );
-    vk::PipelineLayoutCreateInfo layoutInfo({}, count, layouts.data(), 1, &pushRange);
+    vk::PipelineLayoutCreateInfo layoutInfo({}, count, descSetLayouts.data(), 1, &pushRange);
 
     rtPipelineLayout.emplace(*device, layoutInfo);
     vk::RayTracingPipelineCreateInfoKHR pipelineCreateInfo(
@@ -127,7 +123,7 @@ void RaytracingShaderPipeline::setUpPipeline() {
     rtPipeline.emplace(std::move(result.at(0)));
     std::vector<uint8_t> handles = rtPipeline->getRayTracingShaderGroupHandlesKHR<uint8_t>(0, 3, (size_t)(handleSize * 3));
 
-    uint32_t stride = (handleSize + sizeof(uint32_t) + rayTracingPipelineProperties.shaderGroupBaseAlignment - 1) & ~(rayTracingPipelineProperties.shaderGroupBaseAlignment - 1);
+    uint32_t stride = (handleSize + sizeof(uint32_t) + rayTracingPipelineProperties.shaderGroupBaseAlignment - 1) & ~(static_cast<size_t>(rayTracingPipelineProperties.shaderGroupBaseAlignment) - 1);
 
 
 
@@ -165,7 +161,7 @@ void RaytracingShaderPipeline::setUpPipeline() {
         sbtBuffer
     );
 
-    vk::DeviceAddress address = device -> getBufferAddress(deviceAddressInfo);
+    vk::DeviceAddress address = device->getBufferAddress(deviceAddressInfo);
 
     raygenRegion.emplace(
         address,
@@ -194,33 +190,13 @@ vk::ShaderStageFlags RaytracingShaderPipeline::getShaderStageFlags() {
 }
 
 
-//TODO: MAKE TLAS DYNAMIC
-void RaytracingShaderPipeline::setAccelerationStructure(DescriptorBinding descriptorBinding, AccelerationStructureData& tlasData,  int frameIndex) {
-    vk::WriteDescriptorSetAccelerationStructureKHR writeDescriptorSetAcceleration(
-        1,
-        &*(tlasData.handle),
-        nullptr
-    );
-
-    vk::WriteDescriptorSet write(
-         *descriptorSets[frameIndex][descriptorBinding.set],
-         descriptorBinding.binding,
-         0,
-         1,
-         vk::DescriptorType::eAccelerationStructureKHR,
-         nullptr,
-         nullptr,
-         nullptr,
-         &writeDescriptorSetAcceleration
-
-    );
-    device->updateDescriptorSets(write, nullptr);
+void RaytracingShaderPipeline::cleanUp() {
+    vmaDestroyBuffer(*allocator, sbtBuffer, sbtAllocation);
 }
 
-//TODO: CLEAN UP ALL ACCELERATION STRUCTURES
-void RaytracingShaderPipeline::cleanUp() {
-    ShaderPipeline::cleanUp();
-    vmaDestroyBuffer(*allocator, sbtBuffer, sbtAllocation);
+
+std::unique_ptr<ShaderPipeline> RaytracingShaderPipeline::clone() {
+    return std::make_unique<RaytracingShaderPipeline>(this->identifier, *device, *physicalDevice, *allocator, numMaterials);
 }
 
 

@@ -10,6 +10,7 @@ namespace vk {
     struct ImageMemoryBarrier2;
 }
 
+
 enum ResourceAccess : uint32_t {
     read = 1 << 0,
     write = 1 << 1,
@@ -24,6 +25,7 @@ enum ResourceType: uint32_t {
     storageImage = 1 << 6,
     vertex = 1 << 7,
     accelerationStructure = 1 << 8,
+    storageBuffer = 1 << 9,
 };
 
 enum ResourceStage: uint32_t {
@@ -73,6 +75,8 @@ namespace BarrierUsage {
     constexpr uint32_t colorNone =  color | none | colorAttachmentOutput;
     constexpr uint32_t depthNone =  depth | none | colorAttachmentOutput;
     constexpr uint32_t storageColorNone = none | color | allCommands;
+    constexpr uint32_t storageBufferNone = none | storageBuffer | allCommands;
+    constexpr uint32_t uboNone = none | ubo | allCommands;
 }
 
 

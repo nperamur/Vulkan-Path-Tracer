@@ -117,12 +117,12 @@ SceneManager::SceneManager(Loader& loader, vk::raii::Device& device, vk::raii::P
     directionalLight.color = glm::vec4(1.0, 0.93, 0.82, 1.0);
 
     for (Entity* entity : getEntities()) {
-        entity -> setIndexAddress(entity -> getModel().indexBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().indexBuffer}) : 0);
-        entity -> setVertexAddress(entity -> getModel().vertexBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().vertexBuffer}) : 0);
-        entity -> setNormalAddress(entity -> getModel().normalBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().normalBuffer}) : 0);
-        entity -> setTextureCoordsAddress(entity -> getModel().textureCoordBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().textureCoordBuffer}) : 0);
-        entity -> updateTransformationMatrix();
-        entity -> updateEmissiveVertices();
+        entity->setIndexAddress(entity->getModel().indexBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().indexBuffer}) : 0);
+        entity->setVertexAddress(entity->getModel().vertexBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().vertexBuffer}) : 0);
+        entity->setNormalAddress(entity->getModel().normalBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().normalBuffer}) : 0);
+        entity->setTextureCoordsAddress(entity->getModel().textureCoordBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().textureCoordBuffer}) : 0);
+        entity->updateTransformationMatrix();
+        entity->updateEmissiveVertices();
     }
     buildCDF(emissiveVertices, triangleCDFBuffer, lightData, lightCDFBuffer);
 
@@ -324,12 +324,12 @@ SceneManager::SceneManager(Loader& loader, vk::raii::Device& device, vk::raii::P
 //
 //
 //     for (Entity* entity : getEntities()) {
-//         entity -> setIndexAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().indexBuffer}));
-//         entity -> setVertexAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().vertexBuffer}));
-//         entity -> setNormalAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().normalBuffer}));
-//         entity -> setTextureCoordsAddress(entity -> getModel().textureCoordBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity -> getModel().textureCoordBuffer}) : 0);
-//         entity -> updateTransformationMatrix();
-//         entity -> updateEmissiveVertices();
+//         entity->setIndexAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().indexBuffer}));
+//         entity->setVertexAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().vertexBuffer}));
+//         entity->setNormalAddress(device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().normalBuffer}));
+//         entity->setTextureCoordsAddress(entity->getModel().textureCoordBuffer ? device.getBufferAddress(vk::BufferDeviceAddressInfo{*entity->getModel().textureCoordBuffer}) : 0);
+//         entity->updateTransformationMatrix();
+//         entity->updateEmissiveVertices();
 //     }
 //     buildCDF(emissiveVertices, triangleCDFBuffer, lightData, lightCDFBuffer);
 //
@@ -344,12 +344,12 @@ void SceneManager::updateAndDrawEntities(std::function<void()> updateTransform, 
     //     }
     // }
     for (Entity* entity : getEntities()) {
-        if (entity -> getIdentifier() == "triangle") {
-            entity -> setRotation(glm::vec3(0.0f, time, 0.0f));
-        } else if (entity -> getIdentifier() == "sponza") {
-            entity -> setScale(glm::vec3(0.02, 0.02, 0.02));
+        if (entity->getIdentifier() == "triangle") {
+            entity->setRotation(glm::vec3(0.0f, time, 0.0f));
+        } else if (entity->getIdentifier() == "sponza") {
+            entity->setScale(glm::vec3(0.02, 0.02, 0.02));
         }
-        entity -> updateTransformationMatrix();
+        entity->updateTransformationMatrix();
         updateTransform();
         draw(*entity);
     }
@@ -358,8 +358,8 @@ void SceneManager::updateAndDrawEntities(std::function<void()> updateTransform, 
 std::vector<Material> SceneManager::getAllMaterials() {
     std::vector<Material> materials;
     for (Entity* entity : getEntities()) {
-        if (entity -> hasMaterial()) {
-            materials.push_back(entity -> getMaterial());
+        if (entity->hasMaterial()) {
+            materials.push_back(entity->getMaterial());
         }
     }
     return materials;

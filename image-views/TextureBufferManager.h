@@ -8,8 +8,9 @@
 #include <vulkan/vulkan_core.h>
 
 #include "vk_mem_alloc.h"
-#include "../shader-pipeline/ShaderPipeline.h"
+#include "../shader-pipeline/ShaderDescriptorSets.h"
 
+struct Image;
 
 namespace vk::raii {
     class Device;

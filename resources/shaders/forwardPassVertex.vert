@@ -3,7 +3,7 @@
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
 
-layout(push_constant) uniform transformUBO {
+layout(push_constant) uniform MVP {
     mat4 transformationMatrix;
     mat4 viewMatrix;
     mat4 projectionMatrix;
