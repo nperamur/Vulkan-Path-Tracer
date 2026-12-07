@@ -425,7 +425,7 @@ void Application::setupDevices() {
     std::cout << "Configuring extensions..." << std::endl;
 
     //Logical device selection:
-    const char* enabledExtensions[10] = {"VK_KHR_swapchain", "VK_KHR_acceleration_structure", "VK_KHR_ray_tracing_pipeline",
+    const char* enabledExtensions[11] = {"VK_KHR_swapchain", "VK_KHR_acceleration_structure", "VK_KHR_ray_tracing_pipeline",
         "VK_KHR_deferred_host_operations", "VK_KHR_ray_query", "VK_KHR_pipeline_library", "VK_KHR_buffer_device_address", "VK_EXT_descriptor_indexing",
     "VK_EXT_robustness2", "VK_KHR_ray_tracing_position_fetch"};
     vk::PhysicalDeviceDynamicRenderingFeatures dynamicRenderingFeatures(VK_TRUE);
@@ -449,12 +449,17 @@ void Application::setupDevices() {
     physicalDeviceFeatures.features.shaderInt64 = VK_TRUE;
     physicalDeviceFeatures.features.shaderInt16 = VK_TRUE;
     physicalDeviceFeatures.features.samplerAnisotropy = VK_TRUE;
+
     VkPhysicalDeviceDescriptorIndexingFeatures indexing{};
     indexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
     indexing.runtimeDescriptorArray = VK_TRUE;
     indexing.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
     indexing.descriptorBindingPartiallyBound = VK_TRUE;
     indexing.descriptorBindingVariableDescriptorCount = VK_TRUE;
+
+    vk::PhysicalDeviceShaderAtomicInt64Features atomicIntFeatures{};
+    atomicIntFeatures.shaderBufferInt64Atomics = VK_TRUE;
+    atomicIntFeatures.shaderBufferInt64Atomics = VK_TRUE;
 
 
     vk::DeviceCreateInfo deviceCreateInfo (
@@ -478,6 +483,7 @@ void Application::setupDevices() {
     physicalDeviceFeatures.setPNext(&positionFetchFeatures);
     positionFetchFeatures.setPNext(&indexing);
     indexing.pNext = &semaphoreFeatures;
+    semaphoreFeatures.setPNext(&atomicIntFeatures);
 
 
 
@@ -512,7 +518,7 @@ void Application::setupSwapChain() {
     std::optional<vk::ColorSpaceKHR> colorSpace;
 
     for (auto& surfaceFormat : surfaceFormats) {
-        if (surfaceFormat.format == vk::Format::eB8G8R8A8Srgb && surfaceFormat.colorSpace == vk::ColorSpaceKHR::eVkColorspaceSrgbNonlinear) {
+        if (surfaceFormat.format == vk::Format::eB8G8R8A8Srgb && surfaceFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear) {
             swapChainImageFormat.emplace(surfaceFormat.format);
             colorSpace.emplace(surfaceFormat.colorSpace);
             break;

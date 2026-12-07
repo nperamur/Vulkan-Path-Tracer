@@ -4,6 +4,7 @@
 #define VULKAN_PATHTRACER_SHADERDESCRIPTORSET_H
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "ShaderProgram.h"
 #include <vulkan/vulkan.hpp>
@@ -85,11 +86,9 @@ class ShaderDescriptorSets {
     std::vector<vk::DescriptorSetLayout> layouts;
     std::array<std::unordered_map<DescriptorBinding, VmaAllocation, DescriptorKeyHash>, 3> uboAllocations;
     std::array<std::unordered_map<DescriptorBinding, vk::Buffer, DescriptorKeyHash>, 3> uboBuffers;
-    std::array<std::unordered_map<DescriptorBinding, VmaAllocation, DescriptorKeyHash>, 3> storageBufferAllocations;
-    std::array<std::unordered_map<DescriptorBinding, vk::Buffer, DescriptorKeyHash>, 3> storageBuffers;
+    std::array<std::unordered_set<DescriptorBinding, DescriptorKeyHash>, 3> storageWrites;
     DescriptorsInfo desc = {};
     std::unordered_map<VkBuffer, void*> persistentUBOPointers;
-    std::unordered_map<VkBuffer, void*> persistentStoragePointers;
     std::vector<Image> storageImages;
 
     std::unordered_map<std::string, std::array<TextureView, Config::maxFramesInFlight>> textureViews;
@@ -106,7 +105,8 @@ class ShaderDescriptorSets {
 
     void setUniform(DescriptorBinding descriptorBinding, void *data, uint32_t size, int frameIndex);
 
-    void setStorageBuffer(DescriptorBinding descriptorBinding, void *data, uint32_t size, int frameIndex);
+    void setStorageBuffer(DescriptorBinding descriptorBinding, void* data, VkBuffer buffer, VmaAllocation& allocation, void* pMappedData, uint32_t
+                          size, int frameIndex);
 
     void setStorageImage(DescriptorBinding descriptorBinding, int width, int height, int frameIndex,
                          std::string identifier);
@@ -136,7 +136,6 @@ class ShaderDescriptorSets {
                                                                  std::vector<vk::DescriptorSetLayoutBinding> &bindings, vk::ShaderStageFlags shaderStageFlags);
 
     vk::Buffer& getUniformBuffer(DescriptorBinding binding, int frameIndex);
-    vk::Buffer& getStorageBuffer(DescriptorBinding binding, int frameIndex);
 
     void cleanUp();
 };

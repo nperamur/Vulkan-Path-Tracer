@@ -37,7 +37,8 @@ enum class RenderStage {
     postProcessing,
     raytracing,
     compute,
-    copy
+    copy,
+    fill
 };
 
 
@@ -86,8 +87,9 @@ struct RenderPass {
     std::vector<std::reference_wrapper<RenderPassBuffer>> bufferWrites;
     std::function<void()> bindPipeline;
     bool toPresent = false;
-    uint32_t width;
-    uint32_t height;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t fillValue = 0;
 };
 
 class RenderGraph {
@@ -95,7 +97,7 @@ class RenderGraph {
     std::vector<RenderPass> renderPasses;
     std::function<void(Model&)> renderModel;
     std::function<void()> traceRays;
-    std::function<void()> dispatchCompute;
+    std::function<void(int, int)> dispatchCompute;
     std::function<void()> updateTransformUniform;
 
     public:
@@ -124,8 +126,8 @@ class RenderGraph {
             return RenderPassBuffer(BufferType::ubo, buffer, bufferSize);
         }
 
-        void initCallbacks(std::function<void(Model &)> renderModel, std::function<void()> traceRays, std::function<void()> dispatchCompute,
-                       std::function<void()> updateTransformUniform);
+        void initCallbacks(std::function<void(Model&)> model, std::function<void()> rays, std::function<void(int, int)> compute, std::function<
+                           void()> transform);
 
         void addPass(RenderPass& renderPass);
         void execute(vk::raii::CommandBuffer& commandBuffer, BarrierManager &barrierManager, SceneManager &sceneManager, Model &screenQuad, vk::ImageView const* swapChainDepthView,

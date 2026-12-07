@@ -1,0 +1,50 @@
+#version 460
+#extension GL_EXT_debug_printf : enable
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+const uint NUM_BINS = 256;
+layout(std430, set = 0, binding = 1) buffer Histogram {
+    uint data[NUM_BINS];
+} histogram;
+
+layout(set = 0, binding = 0) uniform sampler2D inputImage;
+
+
+const vec3 LUMINANCE_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+shared uint histogramData[NUM_BINS];
+
+const float minEV = -12.47393;
+const float maxEV = 10.026069;
+
+void main() {
+    if (gl_LocalInvocationIndex < NUM_BINS) {
+        histogramData[gl_LocalInvocationIndex] = 0;
+    }
+
+    barrier();
+
+    ivec2 pixelCoords = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dimensions = textureSize(inputImage, 0);
+    vec2 uv = (vec2(pixelCoords) + 0.5) / vec2(dimensions);
+
+    vec4 imageInput = texture(inputImage, uv);
+    if (imageInput.a != 0) {
+        float linearLuminance = dot(imageInput.rgb, LUMINANCE_WEIGHTS);
+
+        float EV = clamp(log2(linearLuminance * 8), minEV, maxEV);
+
+        float binWidth = (maxEV - minEV) / (NUM_BINS - 1);
+
+        uint currentBin = uint((EV - minEV) / binWidth);
+
+        atomicAdd(histogramData[currentBin], 1);
+    }
+
+    barrier();
+
+    if (gl_LocalInvocationIndex < NUM_BINS) {
+        atomicAdd(histogram.data[gl_LocalInvocationIndex], histogramData[gl_LocalInvocationIndex]);
+    }
+
+}

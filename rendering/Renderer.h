@@ -21,6 +21,7 @@
 #include "../image-views/TextureBufferManager.h"
 #include "../syncronization/BarrierManager.h"
 #include "../shader-pipeline/ShaderRegistry.h"
+#include "../ssbo/StorageBufferManager.h"
 #define ID(name, str) inline constexpr const char* name = str;
 
 
@@ -33,6 +34,7 @@ namespace Shaders {
     ID(combineShader, "combineShader")
     ID(toneMapping, "tonemapping")
     ID(luminancePass, "luminancePass")
+    ID(autoexposurePass, "autoexposurePass");
 }
 
 namespace StorageImages {
@@ -53,6 +55,22 @@ namespace TextureBuffers {
     ID(metallicRoughnessMap, "metallicRoughnessMap")
 }
 
+namespace StorageBuffers {
+    ID(materialsBuffer, "materialsBuffer");
+    ID(triangleCdfBuffer, "triangleCdfBuffer");
+    ID(lightCdfBuffer, "lightCdfBuffer");
+    ID(emissiveVerticesBuffer, "emissiveVerticesBuffer");
+    ID(lightDataBuffer, "lightDataBuffer");
+    ID(histogram, "histogram");
+    ID(exposureValue, "exposureValue");
+    ID(lightUBO, "lightUBO");
+}
+
+namespace UniformBuffers {
+    ID(lightUBO, "lightUbo");
+    ID(inverseViewProj, "inverseViewProj");
+}
+
 struct InverseViewProj {
     alignas(16) glm::mat4 inverseView;
     alignas(16) glm::mat4 inverseProj;
@@ -61,7 +79,7 @@ struct InverseViewProj {
 
 
 constexpr int NUM_WORKGROUP_THREADS = 16;
-constexpr int NUM_HISTOGRAM_BINS = 16;
+constexpr int NUM_HISTOGRAM_BINS = 256;
 
 class Renderer {
     ShaderRegistry* shaderRegistry;
@@ -98,6 +116,7 @@ class Renderer {
 
     std::optional<RenderPassImageViewManager> imageViewManager;
     std::optional<TextureBufferManager> textureBufferManager;
+    std::optional<StorageBufferManager> storageBufferManager;
 
 
     Model screenQuad;

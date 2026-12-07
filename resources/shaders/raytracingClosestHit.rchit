@@ -383,7 +383,7 @@ vec3 getSurfaceColor(in Material material, vec2 texCoords, uint primitiveIndex, 
 
 void applyMetallicRoughness(in Material material, vec2 texCoords, uint primitiveIndex, inout float roughness, inout float metalness, vec2 g1, vec2 g2) {
     if (material.metallicRoughnessMapIndex < 0 || material.textureCoordsAddress <= 0 || material.indexAddress <= 0) {
-        roughness = pow(material.roughness, 2);
+        roughness = pow(material.roughness, material.alphaSquared > 0 ? 2 : 1);
         metalness = material.metalness;
         return;
     }
@@ -393,7 +393,7 @@ void applyMetallicRoughness(in Material material, vec2 texCoords, uint primitive
         texCoords,
         g1 * 2.0f, g2 * 2.0f
     ).rgb;
-    roughness = pow(clamp(metallicRoughness.g, 0.0f, 1.0f), 2);
+    roughness = clamp(pow(metallicRoughness.g, material.alphaSquared > 0 ? 2 : 1), 0.0f, 1.0f);
     metalness = clamp(metallicRoughness.b, 0.0f, 1.0f);
     //roughness = 0.1f;
     //metalness = 1.0f;

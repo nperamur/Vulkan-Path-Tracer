@@ -14,7 +14,7 @@ GLTFLoader::GLTFLoader(TextureBufferManager& textureBufferManager, ResourceManag
 }
 
 std::vector<Entity> GLTFLoader::load(std::string name, Loader &loader, vk::raii::Device &device,
-                                     vk::raii::PhysicalDevice &physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData) {
+                                     vk::raii::PhysicalDevice &physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, bool alphaSquared, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData) {
     std::string fullPathStr = "resources/GLTFModels/" + name + "/" + name + ".gltf";
     std::cout << "Loading model: " + name << std::endl;
     std::filesystem::path gltfPath(fullPathStr);
@@ -24,7 +24,8 @@ std::vector<Entity> GLTFLoader::load(std::string name, Loader &loader, vk::raii:
     if (mappedData.error() != fastgltf::Error::None) {
         throw new std::exception("Cannot load gltf file");
     }
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_specular | fastgltf::Extensions::KHR_materials_ior | fastgltf::Extensions::KHR_materials_emissive_strength | fastgltf::Extensions::KHR_materials_transmission);
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_specular | fastgltf::Extensions::KHR_materials_ior | fastgltf::Extensions::KHR_materials_emissive_strength | fastgltf::Extensions::KHR_materials_transmission
+        | fastgltf::Extensions::KHR_materials_clearcoat);
     auto asset = parser.loadGltf(mappedData.get(), gltfPath.parent_path(), fastgltf::Options::LoadExternalBuffers | fastgltf::Options::LoadExternalImages);
     if (asset.error() != fastgltf::Error::None) {
         std::string msg = std::string(fastgltf::getErrorMessage(asset.error()));
@@ -42,7 +43,7 @@ std::vector<Entity> GLTFLoader::load(std::string name, Loader &loader, vk::raii:
     std::vector<Entity> entities;
     glm::mat4 initialTransform = glm::mat4(1.0);
     fastgltf::pmr::MaybeSmallVector<unsigned long long> nodeIndices(scene.nodeIndices.begin(), scene.nodeIndices.end());
-    processNodes(gltf, entities, nodeIndices, initialTransform, name, loader, device, physicalDevice, mvp, albedoMultiplier, lightMultiplier, emissiveVertices, lightData);
+    processNodes(gltf, entities, nodeIndices, initialTransform, name, loader, device, physicalDevice, mvp, albedoMultiplier, lightMultiplier, alphaSquared, emissiveVertices, lightData);
 
 
     return entities;
@@ -61,7 +62,7 @@ void GLTFLoader::processNodes(
     Loader &loader,
     vk::raii::Device &device,
     vk::raii::PhysicalDevice &physicalDevice,
-    MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData) {
+    MVP& mvp, float albedoMultiplier, float lightMultiplier, bool alphaSquared, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData) {
 
     for (long nodeIndex : nodeIndices) {
         const fastgltf::Node& node = gltf.nodes[nodeIndex];
@@ -76,7 +77,7 @@ void GLTFLoader::processNodes(
         fastgltf::math::fmat4x4 fastMat = fastgltf::getTransformMatrix(node);
         glm::mat4 nodeTransform = glm::make_mat4(fastMat.data());
         glm::mat4 totalTransform = parentTransform * nodeTransform;
-        processNodes(gltf, entities, node.children, totalTransform, name, loader, device, physicalDevice, mvp, albedoMultiplier, lightMultiplier, emissiveVertices, lightData);
+        processNodes(gltf, entities, node.children, totalTransform, name, loader, device, physicalDevice, mvp, albedoMultiplier, lightMultiplier, alphaSquared, emissiveVertices, lightData);
 
         if (node.meshIndex.has_value()) {
             const fastgltf::Mesh& mesh = gltf.meshes[node.meshIndex.value()];
@@ -90,6 +91,7 @@ void GLTFLoader::processNodes(
                 material.metalness = gltf.materials[materialIndex].pbrData.metallicFactor;
                 material.color = glm::make_vec4(gltf.materials[materialIndex].pbrData.baseColorFactor.data());
                 material.albedoFactor = albedoMultiplier;
+                material.alphaSquared = alphaSquared;
                 //TODO: combine specular color factor with specular factor
 
                 float ior = gltf.materials[materialIndex].ior;
@@ -101,6 +103,10 @@ void GLTFLoader::processNodes(
                     if (auto scfPtr = &gltf.materials[materialIndex].specular->specularColorFactor) {
                         const auto& scf = *scfPtr;
                         specularColorAvg = (scf[0] + scf[1] + scf[2]) / 3.0f;
+                    }
+                    if (gltf.materials[materialIndex].specular->specularFactor == 0 && gltf.materials[materialIndex].clearcoat) {
+                        specularFactor = gltf.materials[materialIndex].clearcoat->clearcoatFactor;
+                        material.roughness = gltf.materials[materialIndex].clearcoat->clearcoatRoughnessFactor;
                     }
                 }
                 material.reflectivity = f0Base * specularFactor * specularColorAvg;
@@ -177,7 +183,9 @@ void GLTFLoader::processNodes(
 
                     fastgltf::copyFromAccessor<fastgltf::math::fvec2>(gltf, accessor, destPtr);
                 }
-
+                if (flatNormals.empty()) {
+                    generateFlatNormals(flatPositions, indices, &flatNormals);
+                }
 
                 Model model = loader.load(
                     flatPositions,
@@ -258,7 +266,7 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
         }, [&](const fastgltf::sources::BufferView bufferView) {
             auto& view = gltf.bufferViews[bufferView.bufferViewIndex];
             auto& buffer = gltf.buffers[view.bufferIndex];
-            imageSize = buffer.byteLength;
+            imageSize = view.byteLength;
             imageVec.resize(imageSize);
             std::visit(fastgltf::visitor {
                 [&](auto&) {},
@@ -273,10 +281,10 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
                 }, buffer.data
             );
         }, [&](fastgltf::sources::Vector vector) {
+            imageSize = vector.bytes.size();
             imageVec.resize(imageSize);
             memcpy(imageVec.data(), vector.bytes.data(), imageSize);
             imageBytes = imageVec.data();
-            imageSize = vector.bytes.size();
         },
         [&](fastgltf::sources::Array array) {
             imageSize = array.bytes.size();
@@ -426,8 +434,8 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
             vk::Offset3D{0, 0, 0},
             vk::Offset3D{prevWidth, prevHeight, 1}
         };
-        int mipWidth = width / pow(2, i);
-        int mipHeight = height / pow(2, i);
+        int mipWidth = std::max(static_cast<int>(width / pow(2, i)), 1);
+        int mipHeight = std::max(static_cast<int>(height / pow(2, i)), 1);
         std::array<vk::Offset3D, 2> dstOffsets{
             vk::Offset3D{0, 0, 0},
             vk::Offset3D{mipWidth, mipHeight, 1}
@@ -549,3 +557,25 @@ void GLTFLoader::uploadTexture(fastgltf::Image image, std::string textureBuffer,
     vmaDestroyBuffer(allocator, buffer, allocation);
 }
 
+
+void GLTFLoader::generateFlatNormals(const std::vector<float>& vertices, const std::vector<uint32_t>& indices, std::vector<float>* flatNormals) {
+    flatNormals->resize(vertices.size());
+
+    for (size_t i = 0; i < indices.size(); i += 3) {
+        uint32_t i0 = indices[i] * 3;
+        uint32_t i1 = indices[i + 1] * 3;
+        uint32_t i2 = indices[i + 2] * 3;
+
+        glm::vec3 v0(vertices[i0], vertices[i0 + 1], vertices[i0 + 2]);
+        glm::vec3 v1(vertices[i1], vertices[i1 + 1], vertices[i1 + 2]);
+        glm::vec3 v2(vertices[i2], vertices[i2 + 1], vertices[i2 + 2]);
+
+        glm::vec3 normal = glm::normalize(glm::cross(v1 - v0, v2 - v0));
+
+        for (uint32_t index : {i0, i1, i2}) {
+            (*flatNormals)[index] = normal.x;
+            (*flatNormals)[index + 1] = normal.y;
+            (*flatNormals)[index + 2] = normal.z;
+        }
+    }
+}

@@ -33,13 +33,14 @@ Renderer::Renderer(ShaderRegistry &shaderRegistry, vk::raii::Device& device, vk:
     this->inverseViewProj = {.inverseView = glm::inverse(Application::get()->getCamera().createViewMatrix()), .inverseProj = glm::inverse(createProjectionMatrix())};
     this->imageViewManager.emplace(allocator, device);
     this->textureBufferManager.emplace(allocator, device);
+    this->storageBufferManager.emplace(allocator, device);
     this->barrierManager.emplace();
     light.position = glm::vec4(500.0, 860.0, 300.0, 1.0);
     glfwSetFramebufferSizeCallback(Application::get()->getWindow(), framebufferResizeCallback);
 
     this->accelStructureManager = AccelerationStructureManager(device, physicalDevice, &*allocator);
 
-    this->resourceManager.emplace(*accelStructureManager, *imageViewManager, *textureBufferManager, shaderRegistry);
+    this->resourceManager.emplace(*accelStructureManager, *imageViewManager, *textureBufferManager, *storageBufferManager, shaderRegistry);
 
     GLTFLoader gltfLoader(textureBufferManager.value(), resourceManager.value());
     sceneManager.emplace(loader, device, physicalDevice, mvp, light, gltfLoader);
@@ -51,6 +52,7 @@ Renderer::Renderer(ShaderRegistry &shaderRegistry, vk::raii::Device& device, vk:
     Image* historyImage = &(this->imageViewManager->getImage(RenderPassImages::historyBuffer, 0));
     historyRenderPassImage.emplace(renderGraph.colorAttachment(*historyImage));
     //raytracing
+
     RenderSetup::setUpDescriptorSets(device, physicalDevice, *resourceManager, *sceneManager, allocator,
                                      shaderRegistry, materials, swapChainImageFormat);
 
@@ -69,6 +71,7 @@ void Renderer::render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageVie
     Shader* combineShader = shaderRegistry->getShader(Shaders::combineShader).get();
     Shader* toneMappingShader = shaderRegistry->getShader(Shaders::toneMapping).get();
     Shader* luminancePassShader = shaderRegistry->getShader(Shaders::luminancePass).get();
+    Shader* autoexposureShader = shaderRegistry->getShader(Shaders::autoexposurePass).get();
 
     int width, height;
     glfwGetFramebufferSize(Application::get()->getWindow(), &width, &height);
@@ -139,7 +142,8 @@ void Renderer::render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageVie
         [&]() {
             traceRays(commandBuffer, viewport, rect2D, width, height, 1);
         },
- [&]() {dispatchCompute(commandBuffer, width, height); },
+ [&](int widthPixels, int heightPixels) {dispatchCompute(commandBuffer, widthPixels != 0 ? widthPixels : width,
+                                                        heightPixels != 0 ? heightPixels : height); },
         [this, &commandBuffer, &forwardPassShader, &rtShader, frameIndex]() {
             commandBuffer.pushConstants2({ forwardPassShader->getShaderPipeline()->getPipelineLayout(), vk::ShaderStageFlagBits::eFragment | vk::ShaderStageFlagBits::eVertex, 0, sizeof(MVP), &mvp });
         }
@@ -155,9 +159,12 @@ void Renderer::render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageVie
     AbstractRenderPassImage swapChainRenderPassImage = renderGraph.colorAttachment(swapChainRef);
     AbstractRenderPassImage blendOutputRenderPassImage = renderGraph.colorAttachment(*blendOutputImage);
     AbstractRenderPassImage visibilityRenderPassImage = renderGraph.colorAttachment(*visibilityBuffer);
-    //
-    vk::Buffer histogramStorageBuffer = luminancePassShader->getShaderDescriptorSets().getStorageBuffer(LuminancePassShaderSlots::histogram, frameIndex);
+
+    vk::Buffer histogramStorageBuffer = storageBufferManager->getStorageBuffer(StorageBuffers::histogram, frameIndex);
     RenderPassBuffer histogram = renderGraph.storageBuffer(histogramStorageBuffer, NUM_HISTOGRAM_BINS * sizeof(uint32_t));
+
+    vk::Buffer exposureValueBuffer = storageBufferManager->getStorageBuffer(StorageBuffers::exposureValue, frameIndex);
+    RenderPassBuffer exposureValue = renderGraph.storageBuffer(exposureValueBuffer, sizeof(uint32_t));
     // AbstractRenderPassImage normalRenderPassImage = renderGraph.colorAttachment(*normalBuffer);
 
     // RenderPass forwardPass = {
@@ -186,11 +193,21 @@ void Renderer::render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageVie
         .toPresent = false
     };
     renderGraph.addPass(combinePass);
-    //
+
+    RenderPass fillHistogram = {
+        .renderStage = RenderStage::fill,
+        .bufferWrites = {histogram},
+        .bindPipeline = [&](){},
+        .toPresent = false,
+        .fillValue = 0
+    };
+    renderGraph.addPass(fillHistogram);
+
     RenderPass luminancePass = {
         .renderStage = RenderStage::compute,
         .imageReads = { blendOutputRenderPassImage },
         .imageWrites = {},
+        .bufferReads = {histogram},
         .bufferWrites = {histogram},
         .bindPipeline = [&]() {luminancePassShader->bind(commandBuffer, frameIndex);},
         .toPresent = false
@@ -198,10 +215,34 @@ void Renderer::render(vk::raii::CommandBuffer &commandBuffer, vk::raii::ImageVie
 
     renderGraph.addPass(luminancePass);
 
+    RenderPass fillAutoExposure = {
+        .renderStage = RenderStage::fill,
+        .bufferWrites = {exposureValue},
+        .bindPipeline = [&](){},
+        .toPresent = false,
+        .fillValue = 0
+    };
+    renderGraph.addPass(fillAutoExposure);
+
+    RenderPass autoexposurePass = {
+        .renderStage = RenderStage::compute,
+        .imageReads = {},
+        .imageWrites = {},
+        .bufferReads = {histogram},
+        .bufferWrites = {exposureValue},
+        .bindPipeline = [&]() {autoexposureShader->bind(commandBuffer, frameIndex);},
+        .toPresent = false,
+        .width = 16,
+        .height = 16
+    };
+
+    renderGraph.addPass(autoexposurePass);
+
     RenderPass toneMappingPass = {
         .renderStage = RenderStage::postProcessing,
         .imageReads = { blendOutputRenderPassImage},
         .imageWrites = { swapChainRenderPassImage},
+        .bufferReads = {exposureValue},
         .bindPipeline = [&]() { toneMappingShader->bind(commandBuffer, frameIndex); },
         .toPresent = true
     };
@@ -294,6 +335,7 @@ void Renderer::cleanUp() {
     this->accelStructureManager->cleanUp();
     this->imageViewManager->cleanUp();
     this->textureBufferManager->cleanUp();
+    this->storageBufferManager->cleanUp();
 }
 
 

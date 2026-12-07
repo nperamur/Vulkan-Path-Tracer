@@ -60,23 +60,9 @@ void ShaderDescriptorSets::setUniform(DescriptorBinding descriptorBinding, void 
 }
 
 
-void ShaderDescriptorSets::setStorageBuffer(DescriptorBinding descriptorBinding, void *data, uint32_t size, int frameIndex) {
-    if (!storageBufferAllocations[frameIndex].contains(descriptorBinding)) {
-        VkBuffer buffer;
-        VmaAllocation allocation;
-        VkBufferCreateInfo bufferInfo{};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferInfo.size = size;
-        bufferInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-        VmaAllocationCreateInfo allocInfo{};
-        allocInfo.usage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-        allocInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
-        VmaAllocationInfo resultInfo;
-        vmaCreateBuffer(*allocator, &bufferInfo, &allocInfo, &buffer, &allocation, &resultInfo);
-
-        storageBuffers[frameIndex][descriptorBinding] = buffer;
-        storageBufferAllocations[frameIndex][descriptorBinding] = allocation;
-
+void ShaderDescriptorSets::setStorageBuffer(DescriptorBinding descriptorBinding, void *data,
+    VkBuffer buffer, VmaAllocation& allocation, void* pMappedData, uint32_t size, int frameIndex) {
+    if (!storageWrites[frameIndex].contains(descriptorBinding)) {
         vk::DescriptorBufferInfo descriptorBufferInfo(
             buffer,
             0,
@@ -95,15 +81,10 @@ void ShaderDescriptorSets::setStorageBuffer(DescriptorBinding descriptorBinding,
             nullptr
         );
         device->updateDescriptorSets(write, nullptr);
-        persistentStoragePointers[storageBuffers[frameIndex][descriptorBinding]] = resultInfo.pMappedData;
-        // for (int i = 0; i < storageBuffers.size(); i++) {
-        //     if (i != frameIndex) {
-        //         setStorageBuffer(descriptorBinding, data, size, i);
-        //     }
-        // }
+        storageWrites[frameIndex].insert(descriptorBinding);
     }
-    memcpy(persistentStoragePointers[storageBuffers[frameIndex][descriptorBinding]], data, size);
-    vmaFlushAllocation(*allocator, storageBufferAllocations[frameIndex][descriptorBinding], 0, size);
+    memcpy(pMappedData, data, size);
+    vmaFlushAllocation(*allocator, allocation, 0, size);
 }
 
 void ShaderDescriptorSets::setStorageImage(DescriptorBinding descriptorBinding, int width, int height, int frameIndex, std::string identifier) {
@@ -473,11 +454,6 @@ vk::Buffer & ShaderDescriptorSets::getUniformBuffer(DescriptorBinding binding, i
     return uboBuffers[frameIndex][binding];
 }
 
-vk::Buffer& ShaderDescriptorSets::getStorageBuffer(DescriptorBinding binding, int frameIndex) {
-    return storageBuffers[frameIndex][binding];
-}
-
-
 
 void ShaderDescriptorSets::cleanUp() {
     for (int i = 0; i < uboBuffers.size(); i++) {
@@ -485,14 +461,8 @@ void ShaderDescriptorSets::cleanUp() {
             vmaDestroyBuffer(*allocator, uboBuffers[i].at(key), uboAllocations[i].at(key));
         }
     }
-    for (int i = 0; i < storageBuffers.size(); i++) {
-        for (const auto& [key, value] : storageBuffers[i]) {
-            vmaDestroyBuffer(*allocator, storageBuffers[i].at(key), storageBufferAllocations[i].at(key));
-        }
-    }
     for (int i = 0; i < storageImages.size(); i++) {
         vmaDestroyImage(*allocator, storageImages[i].image, storageImages[i].allocation);
     }
     persistentUBOPointers.clear();
-    persistentStoragePointers.clear();
 }

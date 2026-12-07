@@ -1,0 +1,59 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_ray_tracing_position_fetch : require
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_KHR_shader_subgroup_ballot : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_GOOGLE_include_directive : require
+#include "raytracingUtils.glsl"
+
+hitAttributeEXT vec2 attribs;
+layout(std430, set = 0, binding = 8) buffer Materials {
+    Material materialData[];
+} materials;
+
+vec2 getTexCoords(in Material material, vec2 uv, uint primitiveIndex, uint i0, uint i1, uint i2) {
+    TextureCoordsBuffer textureCoords = TextureCoordsBuffer(material.textureCoordsAddress);
+    vec2 t0 = textureCoords.data[i0];
+    vec2 t1 = textureCoords.data[i1];
+    vec2 t2 = textureCoords.data[i2];
+
+    float x = 1.0f - uv.x - uv.y;
+
+    vec2 texCoords = t0 * x + t1 * uv.x + t2 * uv.y;
+    return texCoords;
+}
+
+
+float getSurfaceAlpha(in Material material, vec2 texCoords, uint primitiveIndex) {
+    if (material.baseColorIndex < 0 || material.textureCoordsAddress <= 0 || material.indexAddress <= 0) {
+        return 0.0f;
+    }
+
+    float alpha = texture(
+        baseColorTextures[nonuniformEXT(material.baseColorIndex)],
+        texCoords).a;
+    return alpha;
+
+}
+
+void main() {
+    uint materialIndex = gl_InstanceCustomIndexEXT;
+    Material material = materials.materialData[materialIndex];
+    vec2 texCoords = vec2(0.0f);
+    vec2 uv = attribs;
+    uint primitiveIndex = gl_PrimitiveID;
+    IndexBuffer indices = IndexBuffer(material.indexAddress);
+    uint i0 = indices.data[primitiveIndex * 3 + 0];
+    uint i1 = indices.data[primitiveIndex * 3 + 1];
+    uint i2 = indices.data[primitiveIndex * 3 + 2];
+    if (material.baseColorIndex >= 0 || material.metallicRoughnessMapIndex >= 0) {
+        texCoords = getTexCoords(material, uv, primitiveIndex, i0, i1, i2);
+    }
+    float surfaceAlpha = getSurfaceAlpha(material, texCoords, primitiveIndex);
+    if (surfaceAlpha < 0.5f) {
+        ignoreIntersectionEXT;
+    }
+}

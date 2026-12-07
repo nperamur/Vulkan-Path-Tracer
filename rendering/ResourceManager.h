@@ -9,6 +9,7 @@
 
 #include "../shader-pipeline/ShaderDescriptorSets.h"
 #include "../raytracing/AccelerationStructureManager.h"
+class StorageBufferManager;
 class ShaderRegistry;
 class ShaderDescriptorSets;
 class RenderPassImageViewManager;
@@ -30,6 +31,14 @@ namespace ImageOutputType {
         storageImage
     };
 }
+
+namespace BufferOutputType {
+    enum ResourceType {
+        uniformBuffer,
+        storageBuffer
+    };
+}
+
 struct InitInfo {
     void* initialData = nullptr;
     size_t size = 0;
@@ -45,6 +54,7 @@ struct ResourceInfo {
     std::string id;
     std::vector<ShaderBinding> shaderBindings;
     std::optional<ImageOutputType::ResourceType> imageOutputType;
+    std::optional<BufferOutputType::ResourceType> bufferOutputType;
     bool dynamic = false;
     bool needsInit = false;
     std::optional<InitInfo> initInfo;
@@ -69,6 +79,7 @@ class ResourceManager {
 
     RenderPassImageViewManager& imageViewManager;
     TextureBufferManager& textureBufferManager;
+    StorageBufferManager& storageBufferManager;
     ShaderRegistry& shaderRegistry;
     std::vector<ResourceInfo> resources;
     std::unordered_set<std::string> textureBufferIds;
@@ -80,13 +91,14 @@ class ResourceManager {
     public:
     ResourceManager(AccelerationStructureManager& accelStructureManager,
         RenderPassImageViewManager& imgViewManager, TextureBufferManager& textureBufferManager,
+        StorageBufferManager& storageBufferManager,
         ShaderRegistry& shaderRegistry
         );
     void addResource(const ResourceInfo& info);
 
-    void addBuffer(std::vector<ShaderBinding>&& shaderBindings, void* data, uint32_t size, bool dynamic);
+    void addBuffer(const std::string& id, std::vector<ShaderBinding>&& shaderBindings, void* data, uint32_t size, bool dynamic);
 
-    void addBuffer(std::vector<ShaderBinding>&& shaderBindings, bool dynamic);
+    void addBuffer(const std::string& id, std::vector<ShaderBinding>&& shaderBindings, bool dynamic);
 
     void addAccelerationStructure(std::vector<ShaderBinding>&& shaderBindings);
 
@@ -101,6 +113,8 @@ class ResourceManager {
     void addTextureBuffers(const std::vector<TextureBufferBindingInfo>& infoList);
 
     void initDescriptorSets();
+
+    BufferOutputType::ResourceType& getBufferOutputType(std::vector<ShaderBinding>& shaderBindings);
 
     void resizeResources(int numFramesSinceResize, int frameIndex, vk::raii::Device& device, int width, int height);
 

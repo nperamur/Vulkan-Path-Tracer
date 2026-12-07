@@ -90,13 +90,12 @@ void RenderSetup::setUpDescriptorSets(vk::raii::Device& device, vk::raii::Physic
     void* lightDataBufferAddress = static_cast<char *>(lightBufferPointer) + sizeof(int) + 12;
     memcpy(lightDataBufferAddress, lightDataBuffer.data(), lightDataBuffer.size() * sizeof(LightData));
     std::array<uint32_t, NUM_HISTOGRAM_BINS> bins{};
+    std::vector<float> exposureValue = {0.0f};
 
     resourceManager.addAccelerationStructure(
         {ShaderBinding(Shaders::raytracing, RTShaderSlots::accelerationStructure, Resources::accelerationStructure)});
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::raytracing, RTShaderSlots::materialsBuffer, Resources::storageBuffer)},
-        materials.data(), materials.size() * sizeof(Material), false);
+    resourceManager.addBuffer(StorageBuffers::materialsBuffer, {ShaderBinding(Shaders::raytracing, RTShaderSlots::materialsBuffer, Resources::storageBuffer)}, materials.data(), materials.size() * sizeof(Material), false);
 
     static const std::vector<float> dummyBuffer = {0.0f};
     std::vector<float> triangleCDFToUse = !triangleCDFBuffer.empty() ? triangleCDFBuffer : dummyBuffer;
@@ -104,28 +103,23 @@ void RenderSetup::setUpDescriptorSets(vk::raii::Device& device, vk::raii::Physic
     std::vector<float> emissiveVerticesToUse = !emissiveVerticesBuffer.empty() ? emissiveVerticesBuffer : dummyBuffer;
 
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::raytracing, RTShaderSlots::triangleCdfBuffer, Resources::storageBuffer)},
-        triangleCDFToUse.data(), triangleCDFToUse.size() * sizeof(float), false);
+    resourceManager.addBuffer(StorageBuffers::triangleCdfBuffer, {ShaderBinding(Shaders::raytracing, RTShaderSlots::triangleCdfBuffer, Resources::storageBuffer)}, triangleCDFToUse.data(), triangleCDFToUse.size() * sizeof(float), false);
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::raytracing, RTShaderSlots::lightCdfBuffer, Resources::storageBuffer)},
-        lightCDFToUse.data(), lightCDFToUse.size() * sizeof(float), false);
+    resourceManager.addBuffer(StorageBuffers::lightCdfBuffer, {ShaderBinding(Shaders::raytracing, RTShaderSlots::lightCdfBuffer, Resources::storageBuffer)}, lightCDFToUse.data(), lightCDFToUse.size() * sizeof(float), false);
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::raytracing, RTShaderSlots::emissiveVerticesBuffer, Resources::storageBuffer)},
-        emissiveVerticesToUse.data(), emissiveVerticesToUse.size() * sizeof(float), false);
+    resourceManager.addBuffer(StorageBuffers::emissiveVerticesBuffer, {ShaderBinding(Shaders::raytracing, RTShaderSlots::emissiveVerticesBuffer, Resources::storageBuffer)}, emissiveVerticesToUse.data(), emissiveVerticesToUse.size() * sizeof(float), false);
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::raytracing, RTShaderSlots::lightDataBuffer, Resources::storageBuffer)},
-        lightBufferPointer, lightBufferSize, false);
+    resourceManager.addBuffer(StorageBuffers::lightDataBuffer, {ShaderBinding(Shaders::raytracing, RTShaderSlots::lightDataBuffer, Resources::storageBuffer)}, lightBufferPointer, lightBufferSize, false);
 
-    resourceManager.addBuffer(
-        {ShaderBinding(Shaders::luminancePass, LuminancePassShaderSlots::histogram, Resources::storageBuffer)},
-        bins.data(), NUM_HISTOGRAM_BINS * sizeof(uint32_t), true);
+    resourceManager.addBuffer(StorageBuffers::histogram, {ShaderBinding(Shaders::luminancePass, LuminancePassShaderSlots::histogram, Resources::storageBuffer),
+                                  ShaderBinding(Shaders::autoexposurePass, AutoExposurePassShaderSlots::histogram, Resources::storageBuffer)}, bins.data(), NUM_HISTOGRAM_BINS * sizeof(uint32_t), false);
 
-    resourceManager.addBuffer({ShaderBinding(Shaders::raytracing, RTShaderSlots::lightUBO, Resources::uniformBuffer)}, true);
-    resourceManager.addBuffer({ShaderBinding(Shaders::raytracing, RTShaderSlots::inverseViewProj, Resources::uniformBuffer)}, true);
+    resourceManager.addBuffer(StorageBuffers::exposureValue,
+{ShaderBinding(Shaders::autoexposurePass, AutoExposurePassShaderSlots::exposureValue, Resources::storageBuffer),
+                ShaderBinding(Shaders::toneMapping, ToneMappingShaderSlots::exposureValue, Resources::storageBuffer)}, exposureValue.data(), sizeof(uint32_t), false);
+
+    resourceManager.addBuffer(UniformBuffers::lightUBO, {ShaderBinding(Shaders::raytracing, RTShaderSlots::lightUBO, Resources::uniformBuffer)}, true);
+    resourceManager.addBuffer(UniformBuffers::inverseViewProj, {ShaderBinding(Shaders::raytracing, RTShaderSlots::inverseViewProj, Resources::uniformBuffer)}, true);
 
     registerShaders(allocator, physicalDevice, resourceManager, shaderRegistry, device, swapChainImageFormat, materials);
     resourceManager.initDescriptorSets();
@@ -148,6 +142,7 @@ void RenderSetup::registerShaders(VmaAllocator* allocator, vk::raii::PhysicalDev
     DescriptorsInfo combineShadersDescriptorsInfo = resourceManager.getDescriptorsInfo(Shaders::combineShader);
     DescriptorsInfo toneMappingDescriptorsInfo = resourceManager.getDescriptorsInfo(Shaders::toneMapping);
     DescriptorsInfo luminancePassDescriptorsInfo = resourceManager.getDescriptorsInfo(Shaders::luminancePass);
+    DescriptorsInfo autoexposurePassDescriptorsInfo = resourceManager.getDescriptorsInfo(Shaders::autoexposurePass);
 
     shaderRegistry.registerShader(std::make_unique<Shader>(std::make_unique<ShaderPair>(Shaders::forwardPass, device,
                                             std::vector<vk::Format>{swapChainImageFormat, vk::Format::eR32G32B32A32Sfloat}, *allocator, 2),
@@ -165,5 +160,6 @@ void RenderSetup::registerShaders(VmaAllocator* allocator, vk::raii::PhysicalDev
 
     shaderRegistry.registerShader(std::make_unique<Shader>(std::make_unique<ComputeShaderPipeline>(Shaders::luminancePass, device, *allocator), luminancePassDescriptorsInfo));
 
+    shaderRegistry.registerShader(std::make_unique<Shader>(std::make_unique<ComputeShaderPipeline>(Shaders::autoexposurePass, device, *allocator), autoexposurePassDescriptorsInfo));
 
 }

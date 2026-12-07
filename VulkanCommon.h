@@ -94,11 +94,17 @@ namespace CombineShaderSlots {
 
 namespace ToneMappingShaderSlots {
     inline constexpr DescriptorBinding baseImage = {.set = 0,.binding = 0};
+    inline constexpr DescriptorBinding exposureValue = {.set = 0, .binding = 1};
 }
 
 namespace LuminancePassShaderSlots {
     inline constexpr DescriptorBinding inputImage = {.set = 0, .binding = 0};
-    inline constexpr DescriptorBinding histogram = {.set = 1, .binding = 0};
+    inline constexpr DescriptorBinding histogram = {.set = 0, .binding = 1};
+}
+
+namespace AutoExposurePassShaderSlots {
+    inline constexpr DescriptorBinding histogram = {.set = 0, .binding = 0};
+    inline constexpr DescriptorBinding exposureValue = {.set = 0, .binding = 1};
 }
 
 

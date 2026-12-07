@@ -27,6 +27,7 @@ struct alignas(16) Material {
     int baseColorTextureIndex = -1;
     int normalMapTextureIndex = -1;
     int metallicRoughnessMapTextureIndex = -1;
+    int alphaSquared = true;
 };
 
 class Entity {

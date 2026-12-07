@@ -46,13 +46,13 @@
 SceneManager::SceneManager(Loader& loader, vk::raii::Device& device, vk::raii::PhysicalDevice& physicalDevice, MVP& mvp, DirectionalLight& directionalLight, GLTFLoader& gltfLoader) {
 
     WorldObject sponza;
-    sponza.entities = std::move(gltfLoader.load("Sponza", loader, device, physicalDevice, mvp, 1.0f, 1.0, emissiveVertices, lightData));
+    sponza.entities = std::move(gltfLoader.load("Sponza", loader, device, physicalDevice, mvp, 1.0f, 1.0, true, emissiveVertices, lightData));
     sponza.setScale(glm::vec3(4.0f));
     sponza.setPosition(glm::vec3(10, -3, 0));
     entities.emplace_back(std::move(sponza));
 
     // WorldObject water;
-    // water.entities = std::move(gltfLoader.load("water", loader, device, physicalDevice, mvp, 1.0f, 1.0, emissiveVertices, lightData));
+    // water.entities = std::move(gltfLoader.load("water", loader, device, physicalDevice, mvp, 1.0f, 1.0, true, emissiveVertices, lightData));
     // water.setPosition(glm::vec3(30, 0, 80));
     // water.setScale(glm::vec3(0.5f));
     // entities.emplace_back(std::move(water));
@@ -60,27 +60,27 @@ SceneManager::SceneManager(Loader& loader, vk::raii::Device& device, vk::raii::P
     //
     //
     // WorldObject cornellBox;
-    // cornellBox.entities = std::move(gltfLoader.load("Cornell-Box", loader, device, physicalDevice, mvp, 1.0f, 3.5f, emissiveVertices, lightData));
+    // cornellBox.entities = std::move(gltfLoader.load("Cornell-Box", loader, device, physicalDevice, mvp, 1.0f, 1.0f, true, emissiveVertices, lightData));
     // cornellBox.setRotation(-90.0f, glm::vec3(1.0f, 0.0f, 0.0f));
     // cornellBox.setPosition(glm::vec3(0.0, -1, 0.0));
     // entities.emplace_back(std::move(cornellBox));
     //
     // WorldObject cornellBoxSpheres;
-    // cornellBoxSpheres.entities = std::move(gltfLoader.load("Cornell-Box-Spheres", loader, device, physicalDevice, mvp, 1.0f, 0.5f, emissiveVertices, lightData));
+    // cornellBoxSpheres.entities = std::move(gltfLoader.load("Cornell-Box-Spheres", loader, device, physicalDevice, mvp, 1.0f, 1.2f, true, emissiveVertices, lightData));
     // cornellBoxSpheres.setRotation(90.0f, glm::vec3(1.0f, 0.0f, 0.0f));
     // cornellBoxSpheres.setScale(glm::vec3(1.2f, 1.2f, 1.2f));
     // cornellBoxSpheres.setPosition(glm::vec3(0.0, -1, 0.0));
     // entities.emplace_back(std::move(cornellBoxSpheres));
      //
      // WorldObject cornellBoxWater;
-     // cornellBoxWater.entities = std::move(gltfLoader.load("CornellBoxWater", loader, device, physicalDevice, mvp, 1.0f, 0.6f, emissiveVertices, lightData));
+     // cornellBoxWater.entities = std::move(gltfLoader.load("CornellBoxWater", loader, device, physicalDevice, mvp, 1.0f, 0.6f, true, emissiveVertices, lightData));
      // cornellBoxWater.setRotation(90.0f, glm::vec3(1.0f, 0.0f, 0.0f));
      // cornellBoxWater.setScale(glm::vec3(1.2f, 1.2f, 1.2f));
      // cornellBoxWater.setPosition(glm::vec3(0.0, -1, 0.0));
      // entities.emplace_back(std::move(cornellBoxWater));
     //
     // WorldObject cornellBoxCaustics;
-    // cornellBoxCaustics.entities = std::move(gltfLoader.load("CornellBoxCaustic", loader, device, physicalDevice, mvp, 1.0f, 0.6f, emissiveVertices, lightData));
+    // cornellBoxCaustics.entities = std::move(gltfLoader.load("CornellBoxCaustic", loader, device, physicalDevice, mvp, 1.0f, 0.6f, true, emissiveVertices, lightData));
     // cornellBoxCaustics.setRotation(0.0f, glm::vec3(1.0f, 0.0f, 0.0f));
     // cornellBoxCaustics.setScale(glm::vec3(1.2f, 1.2f, 1.2f));
     // cornellBoxCaustics.setPosition(glm::vec3(0.0, -1, 0.0));
@@ -88,32 +88,36 @@ SceneManager::SceneManager(Loader& loader, vk::raii::Device& device, vk::raii::P
 
     //
     // WorldObject blocks;
-    // blocks.entities = std::move(gltfLoader.load("Blocks-2", loader, device, physicalDevice, mvp, 0.6f, 1.0, emissiveVertices, lightData));
+    // blocks.entities = std::move(gltfLoader.load("Blocks-2", loader, device, physicalDevice, mvp, 0.6f, 1.0, true, emissiveVertices, lightData));
     // blocks.setRotation(90.0f, glm::vec3(1.0f, 0.0f, 0.0f));
     // blocks.setPosition(glm::vec3(-250.0f, -90.0f, 150.0f));
     // entities.emplace_back(std::move(blocks));
 
     // WorldObject cornellBoxMirror;
-    // cornellBoxMirror.entities = std::move(gltfLoader.load("Cornell-Box-Mirror", loader, device, physicalDevice, mvp, 1.0f, 0.5f, emissiveVertices, lightData));
+    // cornellBoxMirror.entities = std::move(gltfLoader.load("Cornell-Box-Mirror", loader, device, physicalDevice, mvp, 1.0f, 0.5f, true, emissiveVertices, lightData));
     // cornellBoxMirror.setRotation(90.0f, glm::vec3(1.0f, 0.0f, 0.0f));
     // cornellBoxMirror.setScale(glm::vec3(1.2f, 1.2f, 1.2f));
     // cornellBoxMirror.setPosition(glm::vec3(0.0, -1, 0.0));
     // entities.emplace_back(std::move(cornellBoxMirror));
     //
     // WorldObject veachMisTestScene;
-    // veachMisTestScene.entities = std::move(gltfLoader.load("veach-mis-core", loader, device, physicalDevice, mvp, 1.0f, 0.005f, emissiveVertices, lightData));
+    // veachMisTestScene.entities = std::move(gltfLoader.load("veach-mis-core", loader, device, physicalDevice, mvp, 1.0f, 0.005f, false, emissiveVertices, lightData));
     // veachMisTestScene.setScale(glm::vec3(0.05f));
     // veachMisTestScene.setRotation(-90, glm::vec3(0.0f, 1.0f, 0.0f));
     // entities.emplace_back(std::move(veachMisTestScene));
 
     // WorldObject veachBidir;
-    // veachBidir.entities = std::move(gltfLoader.load("veach-bidir", loader, device, physicalDevice, mvp, 1.0f, 0.1f, emissiveVertices, lightData));
+    // veachBidir.entities = std::move(gltfLoader.load("veach-bidir", loader, device, physicalDevice, mvp, 1.0f, 0.1f, false, emissiveVertices, lightData));
     // veachBidir.setScale(glm::vec3(0.05f));
     // veachBidir.setRotation(-90, glm::vec3(0.0f, 1.0f, 0.0f));
     // entities.emplace_back(std::move(veachBidir));
 
+    // WorldObject kitchen;
+    // kitchen.entities = std::move(gltfLoader.load("Kitchen", loader, device, physicalDevice, mvp, 1.0f, 0.02f, false, emissiveVertices, lightData));
+    // entities.emplace_back(std::move(kitchen));
+
     //
-    // directionalLight.color = LIGHT_DISABLED;
+    //directionalLight.color = LIGHT_DISABLED;
     directionalLight.color = glm::vec4(1.0, 0.93, 0.82, 1.0);
 
     for (Entity* entity : getEntities()) {

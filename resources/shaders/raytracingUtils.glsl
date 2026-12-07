@@ -87,6 +87,7 @@ struct Material {
     int baseColorIndex;
     int normalMapIndex;
     int metallicRoughnessMapIndex;
+    int alphaSquared;
 };
 
 layout(std430, set = 0, binding = 11) buffer LightDataBuffer {

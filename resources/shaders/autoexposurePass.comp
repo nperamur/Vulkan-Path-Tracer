@@ -1,0 +1,92 @@
+#version 460
+#extension GL_EXT_debug_printf : enable
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+const uint NUM_BINS = 256;
+
+layout(std430, set = 0, binding = 0) buffer Histogram {
+    uint data[NUM_BINS];
+} histogram;
+
+
+layout(std430, set = 0, binding = 1) buffer ExposureValue {
+    float data;
+} exposureValue;
+
+shared uint readBuffer[NUM_BINS];
+shared uint writeBuffer[NUM_BINS];
+const float minEV = -12.47393;
+const float maxEV = 10.026069;
+//const float targetEV = -0.47;
+const float targetEV = -1.6;
+//const float targetEV = 0.2;
+const float CURVE_STRENGTH = 1.0f;
+shared uint totalCount;
+shared uint includedCount;
+shared uint sum;
+void main() {
+    if (gl_LocalInvocationIndex < NUM_BINS) {
+        uint numSteps = uint(log2(NUM_BINS));
+        readBuffer[gl_LocalInvocationIndex] = histogram.data[gl_LocalInvocationIndex];
+        writeBuffer[gl_LocalInvocationIndex] = histogram.data[gl_LocalInvocationIndex];
+        barrier();
+        for (int i = 0; i < numSteps; i++) {
+            uint read;
+            if (int(gl_LocalInvocationIndex - pow(2, i)) < 0) {
+                read = 0;
+            } else {
+                read = readBuffer[int(gl_LocalInvocationIndex - pow(2, i))];
+            }
+            barrier();
+            writeBuffer[gl_LocalInvocationIndex] += read;
+            readBuffer[gl_LocalInvocationIndex] = writeBuffer[gl_LocalInvocationIndex];
+            barrier();
+        }
+        uint read = readBuffer[gl_LocalInvocationIndex];
+        if (gl_LocalInvocationIndex == 0) {
+            includedCount = 0;
+            sum = 0;
+            totalCount = 0;
+        }
+        barrier();
+        if (gl_LocalInvocationIndex == NUM_BINS - 1) {
+            atomicAdd(totalCount,  readBuffer[gl_LocalInvocationIndex]);
+        }
+        barrier();
+        float MIN_PERCENTILE = 0.9f;
+        float MAX_PERCENTILE = 0.98f;
+        bool included = read - histogram.data[gl_LocalInvocationIndex] >= int(totalCount * MIN_PERCENTILE) && read < int(totalCount * MAX_PERCENTILE);
+        if (included) {
+            atomicAdd(includedCount,  histogram.data[gl_LocalInvocationIndex]);
+            atomicAdd(sum, gl_LocalInvocationIndex * histogram.data[gl_LocalInvocationIndex]);
+        } else if (read - histogram.data[gl_LocalInvocationIndex] < int(totalCount * MIN_PERCENTILE) && read > int(totalCount * MAX_PERCENTILE)) {
+            int width = int(totalCount * MAX_PERCENTILE) - int(totalCount * MIN_PERCENTILE);
+            atomicAdd(includedCount, width);
+            atomicAdd(sum, gl_LocalInvocationIndex * width);
+        } else if (read - histogram.data[gl_LocalInvocationIndex] >= int(totalCount * MIN_PERCENTILE) && read - histogram.data[gl_LocalInvocationIndex] < int(totalCount * MAX_PERCENTILE)) {
+            uint width = int(totalCount * MAX_PERCENTILE) - read + histogram.data[gl_LocalInvocationIndex];
+            atomicAdd(includedCount, width);
+            atomicAdd(sum, gl_LocalInvocationIndex * width);
+        } else if (read > int(totalCount * MIN_PERCENTILE) && read <= int(totalCount * MAX_PERCENTILE) && read - histogram.data[gl_LocalInvocationIndex] < int(totalCount * MIN_PERCENTILE)) {
+            uint width = read - int(totalCount * MIN_PERCENTILE);
+            atomicAdd(includedCount, width);
+            atomicAdd(sum, gl_LocalInvocationIndex * width);
+        }
+        barrier();
+        //TODO: handle includedcount = 0
+        if (gl_LocalInvocationIndex == 0) {
+            float averageLuminance = float(sum) / float(includedCount);
+            float binWidth = (maxEV - minEV) / (NUM_BINS - 1);
+            float averageEV = averageLuminance * binWidth + minEV;
+            //float exposure = exp2(targetEV) / (exp2(averageEV) * 0.125);
+            //exposureValue.data = exposure;
+            float avgLum = exp2(averageEV) * 0.125;
+            float keyValue = 1.03 - 2.0 / (log(avgLum + 1.0) / log(10.0) + 2.0);
+            float stopOffset = clamp(log2(keyValue / 0.18) * CURVE_STRENGTH, -3, 3);
+            float exposure = exp2(targetEV + stopOffset) / avgLum;
+            exposureValue.data = exposure;
+            //debugPrintfEXT("Float: %f", exposure);
+        }
+    }
+}

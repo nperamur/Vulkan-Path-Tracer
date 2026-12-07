@@ -119,6 +119,7 @@ void main() {
     const ivec2 pixelCoords = ivec2(gl_LaunchIDEXT.xy);
     vec3 lightSum = vec3(0.0);
     vec3 cameraPosition = lightData.playerPos.xyz;
+    bool isSkyPixel = false;
     for (int n = 0; n < NUM_SAMPLES_PER_PIXEL; n++) {
         clearInteriorList();
         float tMin = 0.001;
@@ -168,6 +169,7 @@ void main() {
                 lightSum += lightIntensity * lightData.color.rgb * SUN_RADIANCE;
             }
             lightSum += skyColor * SKY_RADIANCE * SKY_MULTIPLIER;
+            isSkyPixel = true;
             continue;
         }
         vec3 origin = cameraPosition + rayDir * t;
@@ -264,5 +266,5 @@ void main() {
 
 
     vec3 finalLight = lightSum / NUM_SAMPLES_PER_PIXEL;
-    imageStore(storageImage, pixelCoords, vec4(finalLight, 1.0));
+    imageStore(storageImage, pixelCoords, vec4(finalLight, !isSkyPixel));
 }

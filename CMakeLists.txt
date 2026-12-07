@@ -72,6 +72,8 @@ add_executable(vulkan_pathtracer Application.cpp Application.h
         rendering/ResourceManager.h
         rendering/RenderSetup.cpp
         rendering/RenderSetup.h
+        ssbo/StorageBufferManager.cpp
+        ssbo/StorageBufferManager.h
 )
 target_link_libraries(vulkan_pathtracer PRIVATE glfw glm)
 target_compile_definitions(vulkan_pathtracer PRIVATE GLM_ENABLE_EXPERIMENTAL)

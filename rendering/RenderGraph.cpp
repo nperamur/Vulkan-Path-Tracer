@@ -3,6 +3,7 @@
 
 #include <barrier>
 #include <iostream>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -19,7 +20,7 @@ class SceneManager;
  * @param rays the callback to trace rays
  * @param transform the callback to update the transformations
  */
-void RenderGraph::initCallbacks(std::function<void(Model&)> model, std::function<void()> rays, std::function<void()> compute, std::function<void()> transform) {
+void RenderGraph::initCallbacks(std::function<void(Model&)> model, std::function<void()> rays, std::function<void(int, int)> compute, std::function<void()> transform) {
     if (!initialized) {
         this->renderModel = std::move(model);
         this->traceRays = std::move(rays);
@@ -107,7 +108,7 @@ void RenderGraph::execute(vk::raii::CommandBuffer &commandBuffer, BarrierManager
 void RenderGraph::executeRenderPass(RenderPass &renderPass, vk::raii::CommandBuffer &commandBuffer,
     BarrierManager &barrierManager, SceneManager &sceneManager, Model &screenQuad, vk::ImageView const *swapChainDepthView, vk::Extent2D swapChainExtent) {
 
-    if (renderPass.renderStage != RenderStage::copy) {
+    if (renderPass.renderStage != RenderStage::copy && renderPass.renderStage != RenderStage::fill) {
         resolveBarriers(renderPass, barrierManager, commandBuffer);
     }
     if (renderPass.renderStage == RenderStage::forward || renderPass.renderStage == RenderStage::postProcessing) {
@@ -143,7 +144,7 @@ void RenderGraph::executeRenderPass(RenderPass &renderPass, vk::raii::CommandBuf
         renderModel(screenQuad);
     }
     if (renderPass.renderStage == RenderStage::compute) {
-        dispatchCompute();
+        dispatchCompute(renderPass.width, renderPass.height);
     }
 
     if (renderPass.renderStage == RenderStage::copy) {
@@ -186,6 +187,19 @@ void RenderGraph::executeRenderPass(RenderPass &renderPass, vk::raii::CommandBuf
             srcImage.prevState = BarrierUsage::transferRead;
             dstImage.prevState = BarrierUsage::transferWrite;
         }, readAny, writeAny);
+
+    }
+
+    if (renderPass.renderStage == RenderStage::fill) {
+        for (auto& bufferRef : renderPass.bufferWrites) {
+            RenderPassBuffer& renderPassBuffer = bufferRef.get();
+            initResourceStates(renderPassBuffer, &renderPassBuffer.prevState);
+            barrierManager.begin();
+            barrierManager.transition(renderPassBuffer.buffer, renderPassBuffer.bufferSize, renderPassBuffer.prevState, BarrierUsage::transferWrite);
+            barrierManager.commit(commandBuffer);
+            commandBuffer.fillBuffer(renderPassBuffer.buffer, 0, VK_WHOLE_SIZE, renderPass.fillValue);
+            renderPassBuffer.prevState = BarrierUsage::transferWrite;
+        }
 
     }
 
@@ -280,6 +294,9 @@ void RenderGraph::resolveBarriers(RenderPass &renderPass, BarrierManager &barrie
         }, image.get());
     }
 
+    std::map<RenderPassBuffer*, uint32_t> bufferSecondStateMap;
+
+
     for (auto& renderPassBufferRef : renderPass.bufferReads) {
         RenderPassBuffer& renderPassBuffer = renderPassBufferRef.get();
         initResourceStates(renderPassBuffer, &renderPassBuffer.prevState);
@@ -287,20 +304,28 @@ void RenderGraph::resolveBarriers(RenderPass &renderPass, BarrierManager &barrie
         uint32_t secondState = getResourceStage(renderPass.renderStage) | ResourceAccess::read |
             (renderPassBuffer.bufferType == BufferType::ubo ? ResourceType::ubo : ResourceType::storageBuffer);
 
-        barrierManager.transition(renderPassBuffer.buffer, renderPassBuffer.bufferSize, renderPassBuffer.prevState, secondState);
-        renderPassBuffer.prevState = secondState;
+        bufferSecondStateMap[&renderPassBuffer] = secondState;
     }
 
     for (auto& renderPassBufferRef : renderPass.bufferWrites) {
         RenderPassBuffer& renderPassBuffer = renderPassBufferRef.get();
         initResourceStates(renderPassBuffer, &renderPassBuffer.prevState);
 
-        uint32_t secondState = getResourceStage(renderPass.renderStage) | ResourceAccess::write |
-            (renderPassBuffer.bufferType == BufferType::ubo ? ResourceType::ubo : ResourceType::storageBuffer);
+        if (bufferSecondStateMap.contains(&renderPassBuffer)) {
+            bufferSecondStateMap[&renderPassBuffer] |= ResourceAccess::write;
+        } else {
+            uint32_t secondState = getResourceStage(renderPass.renderStage) | ResourceAccess::write |
+                    (renderPassBuffer.bufferType == BufferType::ubo ? ResourceType::ubo : ResourceType::storageBuffer);
+            bufferSecondStateMap[&renderPassBuffer] = secondState;
+        }
 
-        barrierManager.transition(renderPassBuffer.buffer, renderPassBuffer.bufferSize, renderPassBuffer.prevState, secondState);
-        renderPassBuffer.prevState = secondState;
     }
+
+    for (auto& [renderPassBuffer, bufferSecondState] : bufferSecondStateMap) {
+        barrierManager.transition(renderPassBuffer -> buffer, renderPassBuffer -> bufferSize, renderPassBuffer -> prevState, bufferSecondState);
+        renderPassBuffer -> prevState = bufferSecondState;
+    }
+
     barrierManager.commit(commandBuffer);
 }
 

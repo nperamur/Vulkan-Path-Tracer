@@ -14,7 +14,7 @@ namespace vk {
 enum ResourceAccess : uint32_t {
     read = 1 << 0,
     write = 1 << 1,
-    none = 1 << 9
+    none = 1 << 23
 };
 
 enum ResourceType: uint32_t {

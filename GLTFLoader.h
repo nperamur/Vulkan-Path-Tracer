@@ -22,16 +22,23 @@ class GLTFLoader {
     public:
 
     GLTFLoader(TextureBufferManager& textureBufferManager, ResourceManager& resourceManager);
-    std::vector<Entity> load(std::string name, Loader &loader, vk::raii::Device &device, vk::raii::PhysicalDevice &physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices,
-                                std::vector<LightData>& lightData);
+    std::vector<Entity> load(std::string name, Loader& loader, vk::raii::Device& device, vk::raii::PhysicalDevice& physicalDevice, MVP& mvp, float
+                             albedoMultiplier, float lightMultiplier, bool alphaSquared, std::vector<float>& emissiveVertices, std::vector<LightData
+                             >& lightData);
 
+    private:
 
-    void processNodes(fastgltf::Asset &gltf, std::vector<Entity> &entities,
-        const fastgltf::pmr::MaybeSmallVector<unsigned long long> &nodeIndices, glm::mat4 transform, std::string name, Loader &loader, vk::raii::Device &device, vk::raii::PhysicalDevice &physicalDevice,
-        MVP& mvp, float albedoMultiplier, float lightMultiplier, std::vector<float>& emissiveVertices, std::vector<LightData>& lightData);
+    void processNodes(fastgltf::Asset& gltf, std::vector<Entity>& entities, const fastgltf::pmr::MaybeSmallVector<unsigned long long>&
+                      nodeIndices, glm::mat4 parentTransform, std::string name, Loader& loader, vk::raii::Device& device, vk::raii::
+                      PhysicalDevice& physicalDevice, MVP& mvp, float albedoMultiplier, float lightMultiplier, bool alphaSquared, std::vector
+                      <float>& emissiveVertices, std::vector<LightData>& lightData);
 
 
     void uploadTexture(fastgltf::Image image, std::string textureBuffer, fastgltf::Asset &gltf, std::string name, vk::raii::Device &device, int* textureIndexPtr, VkFormat format);
+
+
+    void generateFlatNormals(const std::vector<float>& vertices, const std::vector<uint32_t>& indices,
+                             std::vector<float>* flatNormals);
 };
 
 

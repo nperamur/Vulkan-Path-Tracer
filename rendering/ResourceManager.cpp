@@ -7,14 +7,17 @@
 #include "../image-views/RenderPassImageViewManager.h"
 #include "../image-views/TextureBufferManager.h"
 #include "../shader-pipeline/ShaderRegistry.h"
+#include "../ssbo/StorageBufferManager.h"
 #include "../syncronization/BarrierManager.h"
 
 ResourceManager::ResourceManager(AccelerationStructureManager &accelStructureManager,
                                  RenderPassImageViewManager &imgViewManager, TextureBufferManager &textureBufferManager,
+                                 StorageBufferManager& storageBufferManager,
                                  ShaderRegistry& shaderRegistry) : accelStructureManager(accelStructureManager),
                                                                    imageViewManager(imgViewManager),
                                                                    textureBufferManager(textureBufferManager),
-                                                                   shaderRegistry(shaderRegistry) {
+                                                                    storageBufferManager(storageBufferManager),
+                                                                    shaderRegistry(shaderRegistry) {
 }
 
 
@@ -24,25 +27,47 @@ void ResourceManager::addResource(const ResourceInfo& info) {
         imageViewManager.registerImage(info.id, info.format, info.width, info.height, info.numAllocated);
     } else if (!info.textureBufferId.empty()) {
         textureBufferManager.registerImage(info.id, info.textureBufferId, info.format, info.width, info.height);
+    } else if (info.bufferOutputType == BufferOutputType::storageBuffer) {
+        storageBufferManager.registerStorageBuffer(info.id, info.initInfo->size);
     }
     resources.push_back(info);
 
 }
 
-void ResourceManager::addBuffer(std::vector<ShaderBinding>&& shaderBindings, void* data, uint32_t size, bool dynamic) {
-     addResource({
-        .shaderBindings = {std::move(shaderBindings)},
-        .dynamic = dynamic, .needsInit = true,
-        .initInfo = InitInfo(data, size)
+void ResourceManager::addBuffer(const std::string& id, std::vector<ShaderBinding>&& shaderBindings, void* data, uint32_t size, bool dynamic) {
+    BufferOutputType::ResourceType bufferOutputType = getBufferOutputType(shaderBindings);
+    addResource({
+         .id = id,
+         .shaderBindings = {std::move(shaderBindings)},
+         .bufferOutputType = bufferOutputType,
+         .dynamic = dynamic, .needsInit = true,
+         .initInfo = InitInfo(data, size)
     });
 }
 
-void ResourceManager::addBuffer(std::vector<ShaderBinding>&& shaderBindings, bool dynamic) {
+void ResourceManager::addBuffer(const std::string& id, std::vector<ShaderBinding>&& shaderBindings, bool dynamic) {
+    BufferOutputType::ResourceType bufferOutputType = getBufferOutputType(shaderBindings);
     addResource({
-       .shaderBindings = {std::move(shaderBindings)},
-       .dynamic = dynamic
+        .id = id,
+        .shaderBindings = {std::move(shaderBindings)},
+        .bufferOutputType = bufferOutputType,
+        .dynamic = dynamic
    });
 }
+
+BufferOutputType::ResourceType& ResourceManager::getBufferOutputType(std::vector<ShaderBinding>& shaderBindings) {
+    BufferOutputType::ResourceType bufferOutputType = BufferOutputType::storageBuffer;
+    for (ShaderBinding& binding : shaderBindings) {
+        if (binding.resourceType == Resources::uniformBuffer) {
+            bufferOutputType = BufferOutputType::uniformBuffer;
+            break;
+        }
+    }
+    return bufferOutputType;
+}
+
+
+
 
 void ResourceManager::addAccelerationStructure(std::vector<ShaderBinding>&& shaderBindings) {
     addResource({
@@ -121,17 +146,17 @@ void ResourceManager::addToDescriptorSet(ResourceInfo &info, std::optional<int> 
                                 textureView = this->imageViewManager.getTextureView(info.id, clampedFrameIndex ? *clampedFrameIndex : i);
                                 break;
                             case ImageOutputType::storageImage: {
-                                bool foundStorageBuffer = false;
+                                bool foundStorageImage = false;
                                 for (auto& binding : info.shaderBindings) {
                                     if (binding.resourceType == Resources::storageImage) {
                                         ShaderDescriptorSets& storageImageDescriptorSets = shaderRegistry.getShader(binding.shaderId)->getShaderDescriptorSets();
                                         TextureView& storageTextureView = storageImageDescriptorSets.getStorageTextureView(info.id, *frameIndex);
                                         textureView = &storageTextureView;
-                                        foundStorageBuffer = true;
+                                        foundStorageImage = true;
                                         break;
                                     }
                                 }
-                                if (foundStorageBuffer) {
+                                if (foundStorageImage) {
                                     break;
                                 }
                                 throw std::exception("Cannot find storage image");
@@ -146,7 +171,13 @@ void ResourceManager::addToDescriptorSet(ResourceInfo &info, std::optional<int> 
                     break;
                 case Resources::storageBuffer:
                     if (info.initInfo.has_value()) {
-                        descriptorSets.setStorageBuffer(shaderBinding.binding, info.initInfo->initialData, info.initInfo->size, clampedFrameIndex ? *frameIndex : i);
+                        int index = clampedFrameIndex ? *frameIndex : i;
+                        descriptorSets.setStorageBuffer(
+                            shaderBinding.binding, info.initInfo->initialData,
+                            storageBufferManager.getStorageBuffer(info.id, index),
+                            storageBufferManager.getStorageBufferAllocation(info.id, index),
+                             storageBufferManager.getStoragePointer(info.id, index),
+                                info.initInfo->size, clampedFrameIndex ? *frameIndex : i);
                     }
                     break;
                 case Resources::accelerationStructure:
@@ -218,7 +249,6 @@ void ResourceManager::initDescriptorSets() {
 }
 
 
-
 DescriptorsInfo ResourceManager::getDescriptorsInfo(const std::string& shaderId) {
     DescriptorsInfo descriptorsInfo = {};
     std::unordered_map<std::string, TextureBufferInfo> textureBuffersInfoMap;
@@ -268,8 +298,13 @@ DescriptorsInfo ResourceManager::getDescriptorsInfo(const std::string& shaderId)
             }
 
         }
-        if (!resources[i].textureBufferId.empty()) {
-            usedTextureBufferIds.insert(resources[i].textureBufferId);
+    }
+    for (auto& [textureBufferId, textureBuffer] : textureBuffers) {
+        for (ShaderBinding& binding : textureBuffer.shaderBindings) {
+            if (binding.shaderId == shaderId) {
+                usedTextureBufferIds.insert(textureBufferId);
+                break;
+            }
         }
     }
     for (auto& id : usedTextureBufferIds) {
