@@ -6,12 +6,7 @@ The pathtracer is progressive, meaning you can move the camera and watch the ima
 
 <img width="2556" height="1456" alt="Screenshot 2026-11-03 013132" src="https://github.com/user-attachments/assets/6656f9aa-951a-448b-92e7-68874a87da29" />
 
-
-
-| | Low Roughness | High Roughness |
-|---|---|---|
-| **Low Metallic** | <img width="400" src="https://github.com/user-attachments/assets/9a28f8ef-3e03-4105-9e5b-0e78307e2e5e" /> | <img width="400" src="https://github.com/user-attachments/assets/a0e409d1-b378-4149-96d8-8f6da79de468" /> |
-| **High Metallic** | <img width="400" src="https://github.com/user-attachments/assets/69052808-05c0-4582-b7a9-d8d2b2d778ac" /> | <img width="400" src="https://github.com/user-attachments/assets/391bcb1e-1587-468b-8b88-3b7dab81ea39" /> |
+<img width="1785" height="1004" alt="Screenshot 2026-12-02 161548" src="https://github.com/user-attachments/assets/ec6299ea-e5f7-4ab0-ba3a-d6fd1c023472" />
 
 
 <br>
@@ -32,7 +27,7 @@ Renders demonstrating these additions are shown below.
     <td align="center"><b>Cornell Box Spheres (Transmission on red-tinted glass sphere)</b></td>
   </tr>
   <tr>
-    <td><img width="400" alt="Screenshot 2026-09-04 183147" src="https://github.com/user-attachments/assets/de3ec325-89b9-4d12-b2fb-739c844e08f3" /></td>
+    <td><img width="400" alt="Screenshot 2026-12-01 204307" src="https://github.com/user-attachments/assets/3228be39-d729-428d-8961-29eda2e932b9" /></td>
     <td><img height="400" alt="Screenshot 2026-11-03 013132" src="https://github.com/user-attachments/assets/6656f9aa-951a-448b-92e7-68874a87da29" /></td>
     <td><img width="400" alt="Screenshot 2026-09-30 161333" src="https://github.com/user-attachments/assets/8e620ebd-fe18-4f4b-a8c0-82caa66b56b1" /></td>
 
